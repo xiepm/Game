@@ -10,7 +10,7 @@ let W=P.width,H=P.height;
 const COL={paper:'#f7f8fa',ink:'#25362e',muted:'#89938d',coral:'#07a956',line:'#e6eae7',wash:'#edf6ef',white:'#ffffff'};
 const PAD=20;
 let CW=W-PAD*2,TOP=P.navBottom,BOTTOM=H-P.bottom-76;
-let state={version:2,edition:'female',mode:36,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'home',started:false,reducedMotion:false};
+let state={version:3,edition:'female',mode:36,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'home',started:false,reducedMotion:false};
 let screen='home',scroll=0,maxScroll=0,selected=null,hits=[],focusIndex=-1,toast='',confirmAction=null,reportKind=16,reportPage=0,reportScores=false,libraryKind=16,libraryPage=0;
 let restored=false,storageIssue=false,choiceLockedUntil=0;
 function bank(){return mbtiQuestions.filter(q=>state.mode===72||q.replicate===1);}
@@ -24,22 +24,22 @@ function completed(l){return bank().filter(q=>q.life_id===l.id).every(validAnswe
 function count(){return bank().filter(validAnswer).length;}
 function reportReady(){return bank().every(validAnswer);}
 function persist(){state.screen=screen;storageIssue=!P.save(state);}
+if(!P.purgeLegacy())toast='旧记录清除失败，请在设置中重试。';
 const saved=P.load();
-if(!saved&&P.loadLegacy())toast='题目已更新，旧答案保留；新版需重新作答。';
 if(saved){
- const valid=saved.version===2&&['male','female'].includes(saved.edition)&&saved.mode===36&&saved.answers&&typeof saved.answers==='object'&&!Array.isArray(saved.answers)&&typeof saved.started==='boolean'&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<(saved.mode===72?12:6)&&/^L[1-6]$/.test(saved.lifeId);
+ const valid=saved.version===3&&['male','female'].includes(saved.edition)&&saved.mode===36&&saved.answers&&typeof saved.answers==='object'&&!Array.isArray(saved.answers)&&typeof saved.started==='boolean'&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<(saved.mode===72?12:6)&&/^L[1-6]$/.test(saved.lifeId);
  if(valid){state={...state,...saved};const known=bank();const entries=Object.entries(state.answers);if(entries.every(([id,v])=>known.some(q=>q.question_id===id&&(v===null||q.choices.some(o=>o.choice_id===v))))){restored=!!state.started;}else{state.answers={};state.started=false;toast='旧记录无法读取，可以重新开始。';}}
  else toast='记录版本不兼容，可以清除后重新开始。';
 }
 state.reflections=Object.fromEntries(Object.entries(state.reflections&&typeof state.reflections==='object'&&!Array.isArray(state.reflections)?state.reflections:{}).filter(([k,v])=>/^0[3-8]$/.test(k)&&typeof v==='string').map(([k,v])=>[k,v.slice(0,600)]));
 state.trail=[...new Set([...(Array.isArray(state.trail)?state.trail:[]),...Object.keys(state.answers)].filter(id=>bank().some(q=>q.question_id===id)))];
-function go(next,keep=false){if(next==='report'&&screen!=='report'){reportPage=0;reportScores=false;}screen=next==='report'&&!reportReady()?'lives':next;scroll=0;selected=screen==='story'&&question()?state.answers[question().question_id]||null:null;if(screen==='story'&&question()&&!state.trail.includes(question().question_id))state.trail.push(question().question_id);focusIndex=-1;if(!keep)persist();P.announce('screen',{screen,answered:count()});render();}
+function go(next,keep=false){if(next==='report'&&screen!=='report'){reportPage=0;reportScores=false;showAllMatches=false;}screen=next==='report'&&!reportReady()?'lives':next;scroll=0;selected=screen==='story'&&question()?state.answers[question().question_id]||null:null;if(screen==='story'&&question()&&!state.trail.includes(question().question_id))state.trail.push(question().question_id);focusIndex=-1;if(!keep)persist();P.announce('screen',{screen,answered:count()});render();}
 function txt(text,x,y,size=16,color=COL.ink,weight='normal',family='sans-serif'){c.font=`${weight} ${size}px ${family}`;c.fillStyle=color;c.textAlign='left';c.textBaseline='top';c.fillText(String(text),x,y);}
 function lines(text,width,size=16,weight='normal'){c.font=`${weight} ${size}px sans-serif`;const hang=/^[，。、；：！？）」』》…]/,result=[];for(const para of String(text||'').split('\n')){let line='';for(const ch of para){if(c.measureText(line+ch).width>width&&line){if(hang.test(ch)&&line.length>1){result.push(line.slice(0,-1));line=line.slice(-1)+ch;}else{result.push(line);line=ch;}}else line+=ch;}if(line)result.push(line);}return result;}
 function wrap(text,x,y,width,size=16,color=COL.ink,lh=26,weight='normal'){const ls=lines(text,width,size,weight);ls.forEach((t,i)=>txt(t,x,y+i*lh,size,color,weight));return y+ls.length*lh;}
 function box(x,y,w,h,fill=COL.white,stroke=COL.line,r=16){round(c,x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke();}}
 function hit(x,y,w,h,label,fn,fixed=false){const ry=y-(fixed?0:scroll);if(fixed||(ry+h>TOP&&ry<BOTTOM))hits.push({x,y:ry,w,h,label,fn,fixed});}
-function button(label,x,y,w,h,fn,style='secondary',fixed=false){const primary=style==='primary',disabled=style==='disabled',active=style==='active';box(x,y,w,h,primary?COL.coral:active?'#eaf8ef':disabled?'#f4f5f5':COL.white,primary?null:active?COL.coral:COL.line,10);const size=15;const ls=lines(label,w-24,size,'600');ls.forEach((l,i)=>{c.font=`600 ${size}px sans-serif`;txt(l,x+(w-c.measureText(l).width)/2,y+(h-ls.length*21)/2+i*21,size,primary?'#ffffff':disabled?'#bdc5c0':active?COL.coral:COL.ink,'600');});if(!disabled)hit(x,y,w,h,label,fn,fixed);}
+function button(label,x,y,w,h,fn,style='secondary',fixed=false){const primary=style==='primary',disabled=style==='disabled',active=style==='active';const accent=screen==='report'&&currentReport()?currentReport().color:COL.coral;box(x,y,w,h,primary?accent:active?'#eaf8ef':disabled?'#f4f5f5':COL.white,primary?null:active?COL.coral:COL.line,10);const size=15;const ls=lines(label,w-24,size,'600');ls.forEach((l,i)=>{c.font=`600 ${size}px sans-serif`;txt(l,x+(w-c.measureText(l).width)/2,y+(h-ls.length*21)/2+i*21,size,primary?'#ffffff':disabled?'#bdc5c0':active?COL.coral:COL.ink,'600');});if(!disabled)hit(x,y,w,h,label,fn,fixed);}
 function heading(kicker,title,subtitle){let y=TOP+12;txt(kicker,PAD,y,11,COL.coral,'600');y+=28;y=wrap(title,PAD,y,CW,29,COL.ink,38,'600');if(subtitle){y+=12;y=wrap(subtitle,PAD,y,CW,14,COL.muted,23);}return y+24;}
 function foot(label,fn,enabled=true,secondary){c.fillStyle=COL.white;c.fillRect(0,BOTTOM+1,W,H-BOTTOM);c.strokeStyle=COL.line;c.beginPath();c.moveTo(0,BOTTOM+1);c.lineTo(W,BOTTOM+1);c.stroke();const y=BOTTOM+13;if(secondary){const sw=screen==='story'?(CW-12)/2:100;button(secondary.label,PAD,y,sw,48,secondary.fn,secondary.enabled===false?'disabled':'secondary',true);button(label,PAD+sw+12,y,CW-sw-12,48,fn,enabled?'primary':'disabled',true);}else button(label,PAD,y,CW,48,fn,enabled?'primary':'disabled',true);}
 function header(){
@@ -47,7 +47,7 @@ function header(){
  if(screen!=='home'){c.strokeStyle=COL.ink;c.lineWidth=2;c.beginPath();c.moveTo(PAD+8,y+2);c.lineTo(PAD+1,y+9);c.lineTo(PAD+8,y+16);c.stroke();c.lineWidth=1;txt('返回',PAD+18,y+2,14,COL.ink);hit(8,P.navTop,76,TOP-P.navTop,'返回',back,true);}else{txt('设置',PAD,y+2,14,COL.ink);hit(8,P.navTop,64,TOP-P.navTop,'设置',()=>go('settings'),true);}
 }
 function back(){if(confirmAction){confirmAction=null;render();return;}if(screen==='poster'){go('report');return;}if(screen==='story'){go('prologue');return;}go('home',true);}
-function restart(){confirmAction={title:'重新开始一段旅程？',text:'这会清除当前答案与报告补充。',run:()=>{state={version:2,edition:state.edition,mode:state.mode,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'setup',started:false,reducedMotion:state.reducedMotion};restored=false;go('setup');}};render();}
+function restart(){confirmAction={title:'重新开始一段旅程？',text:'这会清除当前答案与报告补充。',run:()=>{state={version:3,edition:state.edition,mode:state.mode,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'setup',started:false,reducedMotion:state.reducedMotion};restored=false;go('setup');}};render();}
 const lifeOrderIds=['L1','L4','L3','L6','L5','L2'];
 const lifeGuide={
  L1:{pressure:'时间不够的时候，你怎么对待亲密关系。',tag:'时间不够'},
@@ -114,6 +114,7 @@ function radar(result,x,y,w){const cx=x+w/2,cy=y+132,r=Math.min(91,w*.27),ds=dat
  c.beginPath();ds.forEach((d,i)=>{const a=i*Math.PI*2/9-Math.PI/2,v=(result.scores[d.id]||0)/100,xx=cx+Math.cos(a)*r*v,yy=cy+Math.sin(a)*r*v;i?c.lineTo(xx,yy):c.moveTo(xx,yy);});c.closePath();c.fillStyle='rgba(7,169,86,.15)';c.fill();c.strokeStyle=COL.coral;c.lineWidth=2;c.stroke();c.lineWidth=1;
 }
 function section(title,y){txt(title,PAD,y,20,COL.ink,'600','sans-serif');return y+37;}
+let showAllMatches=false;
 function currentReport(){return buildRelationshipReport(bank(),state.answers);}
 const sceneSrc=['scenes/l1.jpg','scenes/l2.jpg','scenes/l3.jpg','scenes/l4.jpg','scenes/l5.jpg','scenes/l6.jpg'];
 const portraitSrc={'日历恋人':'portraits/calendar-lover.jpg','边界先行':'portraits/boundary.jpg','有话直说':'portraits/speak.jpg','慢热留白':'portraits/slow.jpg','先试再说':'portraits/trial.jpg','善后专家':'portraits/repair.jpg','以后再说':'portraits/later.jpg','不肯将就':'portraits/refuse.jpg'};
@@ -124,32 +125,37 @@ function drawLifeScene(ctx,x,y,w,h,index){const art=cachedImage(sceneSrc[index])
 function drawLifeGrid(ctx,x,y,w,h){const gap=w*.026,dw=(w-gap*2)/3,dh=(h-gap)/2;for(let i=0;i<6;i++)drawLifeScene(ctx,x+(i%3)*(dw+gap),y+Math.floor(i/3)*(dh+gap),dw,dh,i);}
 function drawCover(ctx,img,x,y,w,h,r){ctx.save();round(ctx,x,y,w,h,r);ctx.clip();const ir=img.width/img.height,box=w/h;let sx=0,sy=0,sw=img.width,sh=img.height;if(ir>box){sw=img.height*box;sx=(img.width-sw)/2;}else{sh=img.width/box;sy=(img.height-sh)*.12;}ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);ctx.restore();}
 
-function paintPoster(ctx,w,h,r){
- ctx.fillStyle='#f7f8fa';ctx.fillRect(0,0,w,h);ctx.textBaseline='top';let y=70;const pad=65;
- function text(t,size=30,color='#25362e'){ctx.font=size+'px sans-serif';ctx.fillStyle=color;let line='';for(const ch of t){if(ctx.measureText(line+ch).width>w-pad*2){ctx.fillText(line,pad,y);y+=size*1.5;line=ch;}else line+=ch;}if(line){ctx.fillText(line,pad,y);y+=size*1.5;}y+=12;}
- text(r.title,30);text(r.name+' · '+r.code,60,'#07a956');text(r.line,35);text('本次选择比例，非类型概率',23);
- for(const [axis,a] of Object.entries(r.axes))text(axis+'  '+a.left+' '+Math.round(a.percentLeft)+'% / '+a.right+' '+Math.round(100-a.percentLeft)+'%',25);
- for(const part of r.sections){text(part.title,32,'#07a956');text(part.text,29);}
- text('你的作答线索',30,'#07a956');for(const ev of r.evidence.slice(0,2))text(ev.title+'：'+ev.choiceText,25);text(r.matchingNote,23);text(r.caveat,23);
+
+function posterBlocks(r){
+ const blocks=[[r.title,30,COL.muted],[r.name,62,r.color],[r.line,36,COL.ink],['你的相处偏好',28,r.color]];
+ for(const m of r.metrics)blocks.push([m.name+' · '+m.left+' '+m.value+'% / '+m.right+' '+m.rightValue+'%',26,COL.ink]);
+ for(const part of r.sections)blocks.push([part.title,34,r.color],[part.text,29,COL.ink]);
+ blocks.push(['最佳配对 · 游戏推荐',34,r.color]);
+ for(const m of r.rankings.filter(m=>m.rank<=2))blocks.push([(m.tied?'并列':'')+'第'+m.rank+'名 · '+m.name,30,m.color],[m.reason,26,COL.ink]);
+ blocks.push([r.matchingNote,23,COL.muted],[r.caveat,23,COL.muted]);return blocks;
 }
-function savePoster(){const r=currentReport();if(!r)return;P.exportPoster((ctx,w,h)=>paintPoster(ctx,w,h,r),ok=>{toast=ok?'长图已生成。':'暂时无法保存，可以截图。';render();});}
+function layoutPoster(ctx,w,r,draw=false){
+ const pad=65;let y=65;ctx.textBaseline='top';ctx.textAlign='left';
+ for(const [t,size,color] of posterBlocks(r)){ctx.font=size+'px sans-serif';ctx.fillStyle=color;let line='';const rows=[];for(const ch of t){if(ctx.measureText(line+ch).width>w-pad*2&&line){rows.push(line);line=ch;}else line+=ch;}if(line)rows.push(line);for(const row of rows){if(draw)ctx.fillText(row,pad,y);y+=size*1.5;}y+=18;}
+ return Math.ceil(y+50);
+}
+function savePoster(){const r=currentReport();if(!r)return;const height=layoutPoster(c,1080,r);P.exportPoster((ctx,w,h)=>{ctx.fillStyle=COL.paper;ctx.fillRect(0,0,w,h);ctx.fillStyle=r.color;ctx.fillRect(0,0,w,14);layoutPoster(ctx,w,r,true);},ok=>{toast=ok?'长图已生成。':'暂时无法保存，可以截图。';render();},height);}
 function report(){
- const r=currentReport();if(!r)return lifeList();let y=heading(r.code,r.name,r.line);txt('本次选择比例，非类型概率',PAD,y,12,COL.muted);y+=28;
- for(const [axis,a] of Object.entries(r.axes)){txt(axis+'  '+a.left+' '+Math.round(a.percentLeft)+'% / '+a.right+' '+Math.round(100-a.percentLeft)+'%',PAD,y,14,COL.ink);y+=25;box(PAD,y,CW,4,COL.line,null,2);if(a.percentLeft>0)box(PAD,y,CW*a.percentLeft/100,4,COL.coral,null,2);y+=24;}
- if(r.near.length){y=wrap(r.near.join('、')+' 接近中点，换个情境可能换一边。',PAD,y,CW,13,COL.muted,22);y+=16;}
- r.sections.forEach((part,i)=>{y=wrap(String(i+1).padStart(2,'0')+' · '+part.title,PAD,y,CW,20,COL.coral,29,'600');y+=12;y=wrap(part.text,PAD,y,CW,16,COL.ink,27);y+=24;});
- y=wrap(r.matchingNote,PAD,y,CW,13,COL.muted,22);y+=24;
- txt('你的作答线索',PAD,y,18,COL.ink,'600');y+=32;
- for(const ev of r.evidence){y=wrap(ev.axis+' · '+ev.title,PAD,y,CW,13,COL.coral,23);y=wrap(ev.choiceText,PAD,y+5,CW,15,COL.ink,25);y+=18;}
- y=wrap(r.caveat,PAD,y,CW,12,COL.muted,21);y+=18;button('研究依据',PAD,y,CW,42,()=>go('research'));y+=60;
+ const r=currentReport();if(!r)return lifeList();let y=TOP+18;
+ txt('你在亲密关系里的样子',PAD,y,13,COL.muted);y+=32;
+ y=wrap(r.name,PAD,y,CW,32,r.color,42,'600');y+=12;y=wrap(r.line,PAD,y,CW,17,COL.ink,28,'600');y+=30;
+ txt('你的相处偏好',PAD,y,15,r.color,'600');y+=32;
+ for(const m of r.metrics){txt(m.name,PAD,y,15,COL.ink,'600');y+=27;txt(m.left+' '+m.value+'%',PAD,y,13,COL.muted);const right=m.right+' '+m.rightValue+'%';c.font='13px sans-serif';txt(right,W-PAD-c.measureText(right).width,y,13,COL.muted);y+=23;box(PAD,y,CW,5,COL.line,null,2);if(m.value>0)box(PAD,y,CW*m.value/100,5,r.color,null,2);y+=24;}
+ const near=r.metrics.filter(m=>m.near);if(near.length){y=wrap(near.map(m=>m.name).join('、')+'比较均衡，你会随情境调整。',PAD,y,CW,13,COL.muted,22);y+=20;}
+ r.sections.forEach((part,i)=>{y=wrap(String(i+1).padStart(2,'0')+' · '+part.title,PAD,y,CW,20,r.color,29,'600');y+=12;y=wrap(part.text,PAD,y,CW,16,COL.ink,27);y+=26;});
+ y=wrap('最佳配对 · 游戏推荐',PAD,y,CW,21,r.color,31,'600');y+=16;
+ const matches=showAllMatches?r.rankings:r.rankings.filter(m=>m.rank<=2);
+ for(const m of matches){const title=(m.tied?'并列':'')+'第'+m.rank+'名 · '+m.name;const bh=30+lines(title,CW-32,17,'600').length*26+lines(m.reason,CW-32,14).length*23+14;box(PAD,y,CW,bh,COL.white,COL.line,14);box(PAD,y+14,4,bh-28,m.color,null,2);let z=wrap(title,PAD+16,y+14,CW-32,17,m.color,26,'600');wrap(m.reason,PAD+16,z+10,CW-32,14,COL.ink,23);y+=bh+12;}
+ button(showAllMatches?'收起排名':'查看完整排名',PAD,y,CW,42,()=>{showAllMatches=!showAllMatches;render();});y+=62;
+ y=wrap(r.matchingNote,PAD,y,CW,12,COL.muted,21);y+=12;y=wrap(r.caveat,PAD,y,CW,12,COL.muted,21);y+=26;
  foot('保存分析长图',savePoster,true,{label:'修改答案',fn:editAnswers});return y;
 }
 function poster(){return report();}
-function research(){let y=heading('参考资料','研究依据');
- const refs=[['四轴含义','Myers & Briggs Foundation：E/I、S/N、T/F、J/P是偏好描述，不是能力或道德高低。'],['没有最佳配对表','Myers & Briggs Foundation 的关系说明明确：没有更成功的固定类型组合。报告中的类型例子为编辑推演。'],['婚姻与人格相似','Dyrenforth等（2010），三国代表性夫妻样本：控制双方各自人格后，相似性解释的满意度差异不足0.5%。PMID:20718544。'],['关系质量','Joel等（2020），43项纵向研究、11196对伴侣：关系本身的感知变量比个体特征更有预测价值；预测关联不等于因果。DOI:10.1073/pnas.1917036117。'],['类型的边界','McCrae与Costa（1989）未支持天然二分类型；本游戏保留百分比及接近中点提示。DOI:10.1111/j.1467-6494.1989.tb00759.x。']];
- for(const [title,body] of refs){y=wrap(title,PAD,y,CW,19,COL.coral,28,'600');y=wrap(body,PAD,y+10,CW,15,COL.ink,26)+24;}
- y=wrap('这些资料支持维度解释与关系观察原则，不验证本游戏题目、昵称、锐评或类型配对。完整链接见仓库 design/RESEARCH.md。',PAD,y,CW,13,COL.muted,23);foot('返回报告',()=>go('report'));return y+24;
-}
 function library(){let y=heading('','人格图鉴');button('16型原型',PAD,y,(CW-12)/2,42,()=>{libraryKind=16;libraryPage=0;go('library');},libraryKind===16?'active':'secondary');button('24型策略',PAD+(CW+12)/2,y,(CW-12)/2,42,()=>{libraryKind=24;libraryPage=0;go('library');},libraryKind===24?'active':'secondary');y+=65;
  const arr=libraryKind===16?data.types16:data.types24;
  for(const t of arr.slice(libraryPage*8,libraryPage*8+8)){let bh=89+lines(t.description,CW-32,14).length*23;box(PAD,y,CW,bh);txt(t.type_id,PAD+16,y+14,11,COL.coral,'600');wrap(t.name,PAD+16,y+37,CW-32,19,COL.ink,27,'600');wrap(t.description,PAD+16,y+76,CW-32,14,COL.muted,23);y+=bh+14;}
@@ -160,7 +166,7 @@ function settings(){let y=heading('留白与边界','设置与隐私');y=section
 }
 function render(){if(screen==='report'&&!reportReady())screen='lives';hits=[];c.clearRect(0,0,W,H);c.fillStyle=COL.paper;c.fillRect(0,0,W,H);c.save();c.beginPath();c.rect(0,TOP,W,BOTTOM-TOP);c.clip();c.translate(0,-scroll);
  // Footer is drawn outside the scroll transform after content.
- const end=({home,setup,lives:lifeList,prologue,story:storyScreen,report,poster,research,library,settings}[screen]||home)();
+ const end=({home,setup,lives:lifeList,prologue,story:storyScreen,report,poster,library,settings}[screen]||home)();
  c.restore();maxScroll=Math.max(0,end-BOTTOM+12);header();
  if(pendingFooter){const args=pendingFooter;pendingFooter=null;drawFoot(...args);}
  if(scroll>maxScroll){scroll=maxScroll;render();return;}
@@ -168,7 +174,7 @@ function render(){if(screen==='report'&&!reportReady())screen='lives';hits=[];c.
  if(toast||storageIssue){box(PAD,TOP+6,CW,48,'#fff1d8','#d6b888',10);wrap(storageIssue?'本机存储不可用，退出可能丢失进度。':toast,PAD+12,TOP+17,CW-24,12,COL.ink,17);}
  if(confirmAction){c.fillStyle='rgba(22,41,37,.5)';c.fillRect(0,0,W,H);hits=[];const y=H/2-130;box(PAD,y,CW,258,COL.paper,null,22);wrap(confirmAction.title,PAD+20,y+24,CW-40,21,COL.ink,29,'600');wrap(confirmAction.text,PAD+20,y+82,CW-40,15,COL.muted,25);button('返回',PAD+18,y+188,(CW-46)/2,48,()=>{confirmAction=null;render();},'secondary',true);button('确认',PAD+28+(CW-46)/2,y+188,(CW-46)/2,48,()=>{const run=confirmAction.run;confirmAction=null;run();},'primary',true);}
  if(focusIndex>=0&&hits[focusIndex]){const b=hits[focusIndex];round(c,b.x+2,b.y+2,b.w-4,b.h-4,12);c.strokeStyle=COL.coral;c.lineWidth=3;c.stroke();c.lineWidth=1;}
- P.announce('render',{screen,scroll,maxScroll,answered:count(),visited:bank().filter(answered).length,reportReady:reportReady(),reportTitle:screen==='report'?'你在亲密关系里的样子':null,reportCode:screen==='report'?currentReport().code:null,reportName:screen==='report'?currentReport().name:null,reportChapter:screen==='report'?reportPage+1:null,reportKind:screen==='report'?reportKind:null,questionId:screen==='story'?question().question_id:null,selectedChoice:screen==='story'?selected:null,lifeId:state.lifeId,questionIndex:state.index,contentTop:TOP,contentBottom:BOTTOM,buttons:hits.map(b=>({label:b.label,x:b.x,y:b.y,w:b.w,h:b.h,fixed:b.fixed}))});
+ P.announce('render',{screen,scroll,maxScroll,answered:count(),visited:bank().filter(answered).length,reportReady:reportReady(),reportTitle:screen==='report'?'你在亲密关系里的样子':null,reportCode:screen==='report'?currentReport().code:null,reportName:screen==='report'?currentReport().name:null,reportColor:screen==='report'?currentReport().color:null,reportChapter:screen==='report'?reportPage+1:null,reportKind:screen==='report'?reportKind:null,questionId:screen==='story'?question().question_id:null,selectedChoice:screen==='story'?selected:null,lifeId:state.lifeId,questionIndex:state.index,contentTop:TOP,contentBottom:BOTTOM,buttons:hits.map(b=>({label:b.label,x:b.x,y:b.y,w:b.w,h:b.h,fixed:b.fixed}))});
 }
 // Defer fixed footer until the clipped scrolling content has been painted.
 const drawFoot=foot;let pendingFooter=null;foot=(...args)=>{pendingFooter=args;};

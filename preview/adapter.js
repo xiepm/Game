@@ -31,7 +31,7 @@
   onHide:f=>hide.push(f),onShow:f=>show.push(f),onWindowResize:f=>resize=f,__onWheel:f=>wheel=f,__onKey:f=>key=f,
   __editText:(value,callback)=>{const next=prompt('写下你的真实经历，或修正这段描述（仅存本机，最多600字）',value);callback(next===null?null:next.slice(0,600));},
   showShareMenu:()=>{},shareAppMessage:o=>{if(navigator.share)navigator.share({title:o.title,text:'平行人生：你的恋爱剧本'}).catch(()=>{});else alert('微信小游戏中可使用右上角菜单分享这段旅程。');},
-  __exportPoster(draw){const poster=document.createElement('canvas');poster.width=1080;poster.height=1920;draw(poster.getContext('2d'),1080,1920);window.__posterBytes=poster.toDataURL('image/png').length;const link=document.createElement('a');link.href=poster.toDataURL('image/png');link.download='平行人生-人格画像.png';link.click();},
+  __exportPoster(draw,height=1920){const poster=document.createElement('canvas');poster.width=1080;poster.height=height;draw(poster.getContext('2d'),1080,height);window.__posterBytes=poster.toDataURL('image/png').length;const link=document.createElement('a');link.href=poster.toDataURL('image/png');link.download='平行人生-人格画像.png';link.click();},
   __audit:(type,detail)=>{events.push({type,detail,time:Date.now()});if(events.length>3000)events.shift();if(type==='render'){document.getElementById('reader').textContent=detail.buttons.map(b=>b.label).join('；');window.__lastRender=detail;}}
  };
 })();

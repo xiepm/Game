@@ -14,10 +14,10 @@ module.exports = function createPlatform() {
       img.onerror = () => done(null);
       img.src = src;
     },
-    loadLegacy() { try { return api.getStorageSync('parallel-life-v1') || null; } catch (_) { return null; } },
-    load() { try { return api.getStorageSync('parallel-life-mbti-v2') || null; } catch (_) { return { invalid: true }; } },
-    save(value) { try { api.setStorageSync('parallel-life-mbti-v2', value); return true; } catch (_) { return false; } },
-    clear() { try { api.removeStorageSync('parallel-life-mbti-v2'); api.removeStorageSync('parallel-life-v1'); return true; } catch (_) { return false; } },
+    purgeLegacy() { try { api.removeStorageSync('parallel-life-v1'); api.removeStorageSync('parallel-life-mbti-v2'); return true; } catch (_) { return false; } },
+    load() { try { return api.getStorageSync('parallel-life-v3') || null; } catch (_) { return { invalid: true }; } },
+    save(value) { try { api.setStorageSync('parallel-life-v3', value); return true; } catch (_) { return false; } },
+    clear() { try { api.removeStorageSync('parallel-life-v3'); api.removeStorageSync('parallel-life-v1'); api.removeStorageSync('parallel-life-mbti-v2'); return true; } catch (_) { return false; } },
     touch(start, move, end) { api.onTouchStart(start); api.onTouchMove(move); api.onTouchEnd(end); },
     hide(fn) { if (api.onHide) api.onHide(fn); },
     show(fn) { if (api.onShow) api.onShow(fn); },
@@ -33,13 +33,13 @@ module.exports = function createPlatform() {
       api.onKeyboardConfirm(confirm);if(api.onKeyboardComplete)api.onKeyboardComplete(cancel);
       api.showKeyboard({defaultValue:value,maxLength:600,multiple:true,confirmHold:false,confirmType:'done',fail:cancel});
     },
-    exportPoster(draw, done) {
-      if (api.__exportPoster) { try { api.__exportPoster(draw); done(true); } catch (_) { done(false); } return; }
-      let off; try { off = api.createOffscreenCanvas({ type: '2d', width: 1080, height: 1920 }); } catch (_) { done(false); return; }
-      const ctx = off.getContext('2d'); draw(ctx, 1080, 1920);
+    exportPoster(draw, done, height = 1920) {
+      if (api.__exportPoster) { try { api.__exportPoster(draw, height); done(true); } catch (_) { done(false); } return; }
+      let off; try { off = api.createOffscreenCanvas({ type: '2d', width: 1080, height }); } catch (_) { done(false); return; }
+      const ctx = off.getContext('2d'); draw(ctx, 1080, height);
       const finish = ok => done(!!ok);
       if (!api.canvasToTempFilePath) { finish(false); return; }
-      api.canvasToTempFilePath({ canvas: off, destWidth: 1080, destHeight: 1920, success: res => {
+      api.canvasToTempFilePath({ canvas: off, destWidth: 1080, destHeight: height, success: res => {
         const file = res.tempFilePath;
         if (api.saveImageToPhotosAlbum) api.saveImageToPhotosAlbum({ filePath: file, success: () => finish(true), fail: () => { if (api.previewImage) api.previewImage({ urls: [file] }); finish(true); } });
         else if (api.previewImage) { api.previewImage({ urls: [file] }); finish(true); }

@@ -5,14 +5,14 @@ const createPlatform = require(1);
 const {round} = require(2);
 const data = require(3);
 const {buildRelationshipReport,profiles} = require(7);
-const {questions:mbtiQuestions}=require(10);
+const {questions:mbtiQuestions}=require(12);
 
 const P=createPlatform(), c=P.ctx;
 let W=P.width,H=P.height;
 const COL={paper:'#f7f8fa',ink:'#25362e',muted:'#89938d',coral:'#07a956',line:'#e6eae7',wash:'#edf6ef',white:'#ffffff'};
 const PAD=20;
 let CW=W-PAD*2,TOP=P.navBottom,BOTTOM=H-P.bottom-76;
-let state={version:2,edition:'female',mode:36,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'home',started:false,reducedMotion:false};
+let state={version:3,edition:'female',mode:36,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'home',started:false,reducedMotion:false};
 let screen='home',scroll=0,maxScroll=0,selected=null,hits=[],focusIndex=-1,toast='',confirmAction=null,reportKind=16,reportPage=0,reportScores=false,libraryKind=16,libraryPage=0;
 let restored=false,storageIssue=false,choiceLockedUntil=0;
 function bank(){return mbtiQuestions.filter(q=>state.mode===72||q.replicate===1);}
@@ -26,22 +26,22 @@ function completed(l){return bank().filter(q=>q.life_id===l.id).every(validAnswe
 function count(){return bank().filter(validAnswer).length;}
 function reportReady(){return bank().every(validAnswer);}
 function persist(){state.screen=screen;storageIssue=!P.save(state);}
+if(!P.purgeLegacy())toast='旧记录清除失败，请在设置中重试。';
 const saved=P.load();
-if(!saved&&P.loadLegacy())toast='题目已更新，旧答案保留；新版需重新作答。';
 if(saved){
- const valid=saved.version===2&&['male','female'].includes(saved.edition)&&saved.mode===36&&saved.answers&&typeof saved.answers==='object'&&!Array.isArray(saved.answers)&&typeof saved.started==='boolean'&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<(saved.mode===72?12:6)&&/^L[1-6]$/.test(saved.lifeId);
+ const valid=saved.version===3&&['male','female'].includes(saved.edition)&&saved.mode===36&&saved.answers&&typeof saved.answers==='object'&&!Array.isArray(saved.answers)&&typeof saved.started==='boolean'&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<(saved.mode===72?12:6)&&/^L[1-6]$/.test(saved.lifeId);
  if(valid){state={...state,...saved};const known=bank();const entries=Object.entries(state.answers);if(entries.every(([id,v])=>known.some(q=>q.question_id===id&&(v===null||q.choices.some(o=>o.choice_id===v))))){restored=!!state.started;}else{state.answers={};state.started=false;toast='旧记录无法读取，可以重新开始。';}}
  else toast='记录版本不兼容，可以清除后重新开始。';
 }
 state.reflections=Object.fromEntries(Object.entries(state.reflections&&typeof state.reflections==='object'&&!Array.isArray(state.reflections)?state.reflections:{}).filter(([k,v])=>/^0[3-8]$/.test(k)&&typeof v==='string').map(([k,v])=>[k,v.slice(0,600)]));
 state.trail=[...new Set([...(Array.isArray(state.trail)?state.trail:[]),...Object.keys(state.answers)].filter(id=>bank().some(q=>q.question_id===id)))];
-function go(next,keep=false){if(next==='report'&&screen!=='report'){reportPage=0;reportScores=false;}screen=next==='report'&&!reportReady()?'lives':next;scroll=0;selected=screen==='story'&&question()?state.answers[question().question_id]||null:null;if(screen==='story'&&question()&&!state.trail.includes(question().question_id))state.trail.push(question().question_id);focusIndex=-1;if(!keep)persist();P.announce('screen',{screen,answered:count()});render();}
+function go(next,keep=false){if(next==='report'&&screen!=='report'){reportPage=0;reportScores=false;showAllMatches=false;}screen=next==='report'&&!reportReady()?'lives':next;scroll=0;selected=screen==='story'&&question()?state.answers[question().question_id]||null:null;if(screen==='story'&&question()&&!state.trail.includes(question().question_id))state.trail.push(question().question_id);focusIndex=-1;if(!keep)persist();P.announce('screen',{screen,answered:count()});render();}
 function txt(text,x,y,size=16,color=COL.ink,weight='normal',family='sans-serif'){c.font=`${weight} ${size}px ${family}`;c.fillStyle=color;c.textAlign='left';c.textBaseline='top';c.fillText(String(text),x,y);}
 function lines(text,width,size=16,weight='normal'){c.font=`${weight} ${size}px sans-serif`;const hang=/^[，。、；：！？）」』》…]/,result=[];for(const para of String(text||'').split('\n')){let line='';for(const ch of para){if(c.measureText(line+ch).width>width&&line){if(hang.test(ch)&&line.length>1){result.push(line.slice(0,-1));line=line.slice(-1)+ch;}else{result.push(line);line=ch;}}else line+=ch;}if(line)result.push(line);}return result;}
 function wrap(text,x,y,width,size=16,color=COL.ink,lh=26,weight='normal'){const ls=lines(text,width,size,weight);ls.forEach((t,i)=>txt(t,x,y+i*lh,size,color,weight));return y+ls.length*lh;}
 function box(x,y,w,h,fill=COL.white,stroke=COL.line,r=16){round(c,x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke();}}
 function hit(x,y,w,h,label,fn,fixed=false){const ry=y-(fixed?0:scroll);if(fixed||(ry+h>TOP&&ry<BOTTOM))hits.push({x,y:ry,w,h,label,fn,fixed});}
-function button(label,x,y,w,h,fn,style='secondary',fixed=false){const primary=style==='primary',disabled=style==='disabled',active=style==='active';box(x,y,w,h,primary?COL.coral:active?'#eaf8ef':disabled?'#f4f5f5':COL.white,primary?null:active?COL.coral:COL.line,10);const size=15;const ls=lines(label,w-24,size,'600');ls.forEach((l,i)=>{c.font=`600 ${size}px sans-serif`;txt(l,x+(w-c.measureText(l).width)/2,y+(h-ls.length*21)/2+i*21,size,primary?'#ffffff':disabled?'#bdc5c0':active?COL.coral:COL.ink,'600');});if(!disabled)hit(x,y,w,h,label,fn,fixed);}
+function button(label,x,y,w,h,fn,style='secondary',fixed=false){const primary=style==='primary',disabled=style==='disabled',active=style==='active';const accent=screen==='report'&&currentReport()?currentReport().color:COL.coral;box(x,y,w,h,primary?accent:active?'#eaf8ef':disabled?'#f4f5f5':COL.white,primary?null:active?COL.coral:COL.line,10);const size=15;const ls=lines(label,w-24,size,'600');ls.forEach((l,i)=>{c.font=`600 ${size}px sans-serif`;txt(l,x+(w-c.measureText(l).width)/2,y+(h-ls.length*21)/2+i*21,size,primary?'#ffffff':disabled?'#bdc5c0':active?COL.coral:COL.ink,'600');});if(!disabled)hit(x,y,w,h,label,fn,fixed);}
 function heading(kicker,title,subtitle){let y=TOP+12;txt(kicker,PAD,y,11,COL.coral,'600');y+=28;y=wrap(title,PAD,y,CW,29,COL.ink,38,'600');if(subtitle){y+=12;y=wrap(subtitle,PAD,y,CW,14,COL.muted,23);}return y+24;}
 function foot(label,fn,enabled=true,secondary){c.fillStyle=COL.white;c.fillRect(0,BOTTOM+1,W,H-BOTTOM);c.strokeStyle=COL.line;c.beginPath();c.moveTo(0,BOTTOM+1);c.lineTo(W,BOTTOM+1);c.stroke();const y=BOTTOM+13;if(secondary){const sw=screen==='story'?(CW-12)/2:100;button(secondary.label,PAD,y,sw,48,secondary.fn,secondary.enabled===false?'disabled':'secondary',true);button(label,PAD+sw+12,y,CW-sw-12,48,fn,enabled?'primary':'disabled',true);}else button(label,PAD,y,CW,48,fn,enabled?'primary':'disabled',true);}
 function header(){
@@ -49,7 +49,7 @@ function header(){
  if(screen!=='home'){c.strokeStyle=COL.ink;c.lineWidth=2;c.beginPath();c.moveTo(PAD+8,y+2);c.lineTo(PAD+1,y+9);c.lineTo(PAD+8,y+16);c.stroke();c.lineWidth=1;txt('返回',PAD+18,y+2,14,COL.ink);hit(8,P.navTop,76,TOP-P.navTop,'返回',back,true);}else{txt('设置',PAD,y+2,14,COL.ink);hit(8,P.navTop,64,TOP-P.navTop,'设置',()=>go('settings'),true);}
 }
 function back(){if(confirmAction){confirmAction=null;render();return;}if(screen==='poster'){go('report');return;}if(screen==='story'){go('prologue');return;}go('home',true);}
-function restart(){confirmAction={title:'重新开始一段旅程？',text:'这会清除当前答案与报告补充。',run:()=>{state={version:2,edition:state.edition,mode:state.mode,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'setup',started:false,reducedMotion:state.reducedMotion};restored=false;go('setup');}};render();}
+function restart(){confirmAction={title:'重新开始一段旅程？',text:'这会清除当前答案与报告补充。',run:()=>{state={version:3,edition:state.edition,mode:state.mode,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'setup',started:false,reducedMotion:state.reducedMotion};restored=false;go('setup');}};render();}
 const lifeOrderIds=['L1','L4','L3','L6','L5','L2'];
 const lifeGuide={
  L1:{pressure:'时间不够的时候，你怎么对待亲密关系。',tag:'时间不够'},
@@ -116,6 +116,7 @@ function radar(result,x,y,w){const cx=x+w/2,cy=y+132,r=Math.min(91,w*.27),ds=dat
  c.beginPath();ds.forEach((d,i)=>{const a=i*Math.PI*2/9-Math.PI/2,v=(result.scores[d.id]||0)/100,xx=cx+Math.cos(a)*r*v,yy=cy+Math.sin(a)*r*v;i?c.lineTo(xx,yy):c.moveTo(xx,yy);});c.closePath();c.fillStyle='rgba(7,169,86,.15)';c.fill();c.strokeStyle=COL.coral;c.lineWidth=2;c.stroke();c.lineWidth=1;
 }
 function section(title,y){txt(title,PAD,y,20,COL.ink,'600','sans-serif');return y+37;}
+let showAllMatches=false;
 function currentReport(){return buildRelationshipReport(bank(),state.answers);}
 const sceneSrc=['scenes/l1.jpg','scenes/l2.jpg','scenes/l3.jpg','scenes/l4.jpg','scenes/l5.jpg','scenes/l6.jpg'];
 const portraitSrc={'日历恋人':'portraits/calendar-lover.jpg','边界先行':'portraits/boundary.jpg','有话直说':'portraits/speak.jpg','慢热留白':'portraits/slow.jpg','先试再说':'portraits/trial.jpg','善后专家':'portraits/repair.jpg','以后再说':'portraits/later.jpg','不肯将就':'portraits/refuse.jpg'};
@@ -126,32 +127,37 @@ function drawLifeScene(ctx,x,y,w,h,index){const art=cachedImage(sceneSrc[index])
 function drawLifeGrid(ctx,x,y,w,h){const gap=w*.026,dw=(w-gap*2)/3,dh=(h-gap)/2;for(let i=0;i<6;i++)drawLifeScene(ctx,x+(i%3)*(dw+gap),y+Math.floor(i/3)*(dh+gap),dw,dh,i);}
 function drawCover(ctx,img,x,y,w,h,r){ctx.save();round(ctx,x,y,w,h,r);ctx.clip();const ir=img.width/img.height,box=w/h;let sx=0,sy=0,sw=img.width,sh=img.height;if(ir>box){sw=img.height*box;sx=(img.width-sw)/2;}else{sh=img.width/box;sy=(img.height-sh)*.12;}ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);ctx.restore();}
 
-function paintPoster(ctx,w,h,r){
- ctx.fillStyle='#f7f8fa';ctx.fillRect(0,0,w,h);ctx.textBaseline='top';let y=70;const pad=65;
- function text(t,size=30,color='#25362e'){ctx.font=size+'px sans-serif';ctx.fillStyle=color;let line='';for(const ch of t){if(ctx.measureText(line+ch).width>w-pad*2){ctx.fillText(line,pad,y);y+=size*1.5;line=ch;}else line+=ch;}if(line){ctx.fillText(line,pad,y);y+=size*1.5;}y+=12;}
- text(r.title,30);text(r.name+' · '+r.code,60,'#07a956');text(r.line,35);text('本次选择比例，非类型概率',23);
- for(const [axis,a] of Object.entries(r.axes))text(axis+'  '+a.left+' '+Math.round(a.percentLeft)+'% / '+a.right+' '+Math.round(100-a.percentLeft)+'%',25);
- for(const part of r.sections){text(part.title,32,'#07a956');text(part.text,29);}
- text('你的作答线索',30,'#07a956');for(const ev of r.evidence.slice(0,2))text(ev.title+'：'+ev.choiceText,25);text(r.matchingNote,23);text(r.caveat,23);
+
+function posterBlocks(r){
+ const blocks=[[r.title,30,COL.muted],[r.name,62,r.color],[r.line,36,COL.ink],['你的相处偏好',28,r.color]];
+ for(const m of r.metrics)blocks.push([m.name+' · '+m.left+' '+m.value+'% / '+m.right+' '+m.rightValue+'%',26,COL.ink]);
+ for(const part of r.sections)blocks.push([part.title,34,r.color],[part.text,29,COL.ink]);
+ blocks.push(['最佳配对 · 游戏推荐',34,r.color]);
+ for(const m of r.rankings.filter(m=>m.rank<=2))blocks.push([(m.tied?'并列':'')+'第'+m.rank+'名 · '+m.name,30,m.color],[m.reason,26,COL.ink]);
+ blocks.push([r.matchingNote,23,COL.muted],[r.caveat,23,COL.muted]);return blocks;
 }
-function savePoster(){const r=currentReport();if(!r)return;P.exportPoster((ctx,w,h)=>paintPoster(ctx,w,h,r),ok=>{toast=ok?'长图已生成。':'暂时无法保存，可以截图。';render();});}
+function layoutPoster(ctx,w,r,draw=false){
+ const pad=65;let y=65;ctx.textBaseline='top';ctx.textAlign='left';
+ for(const [t,size,color] of posterBlocks(r)){ctx.font=size+'px sans-serif';ctx.fillStyle=color;let line='';const rows=[];for(const ch of t){if(ctx.measureText(line+ch).width>w-pad*2&&line){rows.push(line);line=ch;}else line+=ch;}if(line)rows.push(line);for(const row of rows){if(draw)ctx.fillText(row,pad,y);y+=size*1.5;}y+=18;}
+ return Math.ceil(y+50);
+}
+function savePoster(){const r=currentReport();if(!r)return;const height=layoutPoster(c,1080,r);P.exportPoster((ctx,w,h)=>{ctx.fillStyle=COL.paper;ctx.fillRect(0,0,w,h);ctx.fillStyle=r.color;ctx.fillRect(0,0,w,14);layoutPoster(ctx,w,r,true);},ok=>{toast=ok?'长图已生成。':'暂时无法保存，可以截图。';render();},height);}
 function report(){
- const r=currentReport();if(!r)return lifeList();let y=heading(r.code,r.name,r.line);txt('本次选择比例，非类型概率',PAD,y,12,COL.muted);y+=28;
- for(const [axis,a] of Object.entries(r.axes)){txt(axis+'  '+a.left+' '+Math.round(a.percentLeft)+'% / '+a.right+' '+Math.round(100-a.percentLeft)+'%',PAD,y,14,COL.ink);y+=25;box(PAD,y,CW,4,COL.line,null,2);if(a.percentLeft>0)box(PAD,y,CW*a.percentLeft/100,4,COL.coral,null,2);y+=24;}
- if(r.near.length){y=wrap(r.near.join('、')+' 接近中点，换个情境可能换一边。',PAD,y,CW,13,COL.muted,22);y+=16;}
- r.sections.forEach((part,i)=>{y=wrap(String(i+1).padStart(2,'0')+' · '+part.title,PAD,y,CW,20,COL.coral,29,'600');y+=12;y=wrap(part.text,PAD,y,CW,16,COL.ink,27);y+=24;});
- y=wrap(r.matchingNote,PAD,y,CW,13,COL.muted,22);y+=24;
- txt('你的作答线索',PAD,y,18,COL.ink,'600');y+=32;
- for(const ev of r.evidence){y=wrap(ev.axis+' · '+ev.title,PAD,y,CW,13,COL.coral,23);y=wrap(ev.choiceText,PAD,y+5,CW,15,COL.ink,25);y+=18;}
- y=wrap(r.caveat,PAD,y,CW,12,COL.muted,21);y+=18;button('研究依据',PAD,y,CW,42,()=>go('research'));y+=60;
+ const r=currentReport();if(!r)return lifeList();let y=TOP+18;
+ txt('你在亲密关系里的样子',PAD,y,13,COL.muted);y+=32;
+ y=wrap(r.name,PAD,y,CW,32,r.color,42,'600');y+=12;y=wrap(r.line,PAD,y,CW,17,COL.ink,28,'600');y+=30;
+ txt('你的相处偏好',PAD,y,15,r.color,'600');y+=32;
+ for(const m of r.metrics){txt(m.name,PAD,y,15,COL.ink,'600');y+=27;txt(m.left+' '+m.value+'%',PAD,y,13,COL.muted);const right=m.right+' '+m.rightValue+'%';c.font='13px sans-serif';txt(right,W-PAD-c.measureText(right).width,y,13,COL.muted);y+=23;box(PAD,y,CW,5,COL.line,null,2);if(m.value>0)box(PAD,y,CW*m.value/100,5,r.color,null,2);y+=24;}
+ const near=r.metrics.filter(m=>m.near);if(near.length){y=wrap(near.map(m=>m.name).join('、')+'比较均衡，你会随情境调整。',PAD,y,CW,13,COL.muted,22);y+=20;}
+ r.sections.forEach((part,i)=>{y=wrap(String(i+1).padStart(2,'0')+' · '+part.title,PAD,y,CW,20,r.color,29,'600');y+=12;y=wrap(part.text,PAD,y,CW,16,COL.ink,27);y+=26;});
+ y=wrap('最佳配对 · 游戏推荐',PAD,y,CW,21,r.color,31,'600');y+=16;
+ const matches=showAllMatches?r.rankings:r.rankings.filter(m=>m.rank<=2);
+ for(const m of matches){const title=(m.tied?'并列':'')+'第'+m.rank+'名 · '+m.name;const bh=30+lines(title,CW-32,17,'600').length*26+lines(m.reason,CW-32,14).length*23+14;box(PAD,y,CW,bh,COL.white,COL.line,14);box(PAD,y+14,4,bh-28,m.color,null,2);let z=wrap(title,PAD+16,y+14,CW-32,17,m.color,26,'600');wrap(m.reason,PAD+16,z+10,CW-32,14,COL.ink,23);y+=bh+12;}
+ button(showAllMatches?'收起排名':'查看完整排名',PAD,y,CW,42,()=>{showAllMatches=!showAllMatches;render();});y+=62;
+ y=wrap(r.matchingNote,PAD,y,CW,12,COL.muted,21);y+=12;y=wrap(r.caveat,PAD,y,CW,12,COL.muted,21);y+=26;
  foot('保存分析长图',savePoster,true,{label:'修改答案',fn:editAnswers});return y;
 }
 function poster(){return report();}
-function research(){let y=heading('参考资料','研究依据');
- const refs=[['四轴含义','Myers & Briggs Foundation：E/I、S/N、T/F、J/P是偏好描述，不是能力或道德高低。'],['没有最佳配对表','Myers & Briggs Foundation 的关系说明明确：没有更成功的固定类型组合。报告中的类型例子为编辑推演。'],['婚姻与人格相似','Dyrenforth等（2010），三国代表性夫妻样本：控制双方各自人格后，相似性解释的满意度差异不足0.5%。PMID:20718544。'],['关系质量','Joel等（2020），43项纵向研究、11196对伴侣：关系本身的感知变量比个体特征更有预测价值；预测关联不等于因果。DOI:10.1073/pnas.1917036117。'],['类型的边界','McCrae与Costa（1989）未支持天然二分类型；本游戏保留百分比及接近中点提示。DOI:10.1111/j.1467-6494.1989.tb00759.x。']];
- for(const [title,body] of refs){y=wrap(title,PAD,y,CW,19,COL.coral,28,'600');y=wrap(body,PAD,y+10,CW,15,COL.ink,26)+24;}
- y=wrap('这些资料支持维度解释与关系观察原则，不验证本游戏题目、昵称、锐评或类型配对。完整链接见仓库 design/RESEARCH.md。',PAD,y,CW,13,COL.muted,23);foot('返回报告',()=>go('report'));return y+24;
-}
 function library(){let y=heading('','人格图鉴');button('16型原型',PAD,y,(CW-12)/2,42,()=>{libraryKind=16;libraryPage=0;go('library');},libraryKind===16?'active':'secondary');button('24型策略',PAD+(CW+12)/2,y,(CW-12)/2,42,()=>{libraryKind=24;libraryPage=0;go('library');},libraryKind===24?'active':'secondary');y+=65;
  const arr=libraryKind===16?data.types16:data.types24;
  for(const t of arr.slice(libraryPage*8,libraryPage*8+8)){let bh=89+lines(t.description,CW-32,14).length*23;box(PAD,y,CW,bh);txt(t.type_id,PAD+16,y+14,11,COL.coral,'600');wrap(t.name,PAD+16,y+37,CW-32,19,COL.ink,27,'600');wrap(t.description,PAD+16,y+76,CW-32,14,COL.muted,23);y+=bh+14;}
@@ -162,7 +168,7 @@ function settings(){let y=heading('留白与边界','设置与隐私');y=section
 }
 function render(){if(screen==='report'&&!reportReady())screen='lives';hits=[];c.clearRect(0,0,W,H);c.fillStyle=COL.paper;c.fillRect(0,0,W,H);c.save();c.beginPath();c.rect(0,TOP,W,BOTTOM-TOP);c.clip();c.translate(0,-scroll);
  // Footer is drawn outside the scroll transform after content.
- const end=({home,setup,lives:lifeList,prologue,story:storyScreen,report,poster,research,library,settings}[screen]||home)();
+ const end=({home,setup,lives:lifeList,prologue,story:storyScreen,report,poster,library,settings}[screen]||home)();
  c.restore();maxScroll=Math.max(0,end-BOTTOM+12);header();
  if(pendingFooter){const args=pendingFooter;pendingFooter=null;drawFoot(...args);}
  if(scroll>maxScroll){scroll=maxScroll;render();return;}
@@ -170,7 +176,7 @@ function render(){if(screen==='report'&&!reportReady())screen='lives';hits=[];c.
  if(toast||storageIssue){box(PAD,TOP+6,CW,48,'#fff1d8','#d6b888',10);wrap(storageIssue?'本机存储不可用，退出可能丢失进度。':toast,PAD+12,TOP+17,CW-24,12,COL.ink,17);}
  if(confirmAction){c.fillStyle='rgba(22,41,37,.5)';c.fillRect(0,0,W,H);hits=[];const y=H/2-130;box(PAD,y,CW,258,COL.paper,null,22);wrap(confirmAction.title,PAD+20,y+24,CW-40,21,COL.ink,29,'600');wrap(confirmAction.text,PAD+20,y+82,CW-40,15,COL.muted,25);button('返回',PAD+18,y+188,(CW-46)/2,48,()=>{confirmAction=null;render();},'secondary',true);button('确认',PAD+28+(CW-46)/2,y+188,(CW-46)/2,48,()=>{const run=confirmAction.run;confirmAction=null;run();},'primary',true);}
  if(focusIndex>=0&&hits[focusIndex]){const b=hits[focusIndex];round(c,b.x+2,b.y+2,b.w-4,b.h-4,12);c.strokeStyle=COL.coral;c.lineWidth=3;c.stroke();c.lineWidth=1;}
- P.announce('render',{screen,scroll,maxScroll,answered:count(),visited:bank().filter(answered).length,reportReady:reportReady(),reportTitle:screen==='report'?'你在亲密关系里的样子':null,reportCode:screen==='report'?currentReport().code:null,reportName:screen==='report'?currentReport().name:null,reportChapter:screen==='report'?reportPage+1:null,reportKind:screen==='report'?reportKind:null,questionId:screen==='story'?question().question_id:null,selectedChoice:screen==='story'?selected:null,lifeId:state.lifeId,questionIndex:state.index,contentTop:TOP,contentBottom:BOTTOM,buttons:hits.map(b=>({label:b.label,x:b.x,y:b.y,w:b.w,h:b.h,fixed:b.fixed}))});
+ P.announce('render',{screen,scroll,maxScroll,answered:count(),visited:bank().filter(answered).length,reportReady:reportReady(),reportTitle:screen==='report'?'你在亲密关系里的样子':null,reportCode:screen==='report'?currentReport().code:null,reportName:screen==='report'?currentReport().name:null,reportColor:screen==='report'?currentReport().color:null,reportChapter:screen==='report'?reportPage+1:null,reportKind:screen==='report'?reportKind:null,questionId:screen==='story'?question().question_id:null,selectedChoice:screen==='story'?selected:null,lifeId:state.lifeId,questionIndex:state.index,contentTop:TOP,contentBottom:BOTTOM,buttons:hits.map(b=>({label:b.label,x:b.x,y:b.y,w:b.w,h:b.h,fixed:b.fixed}))});
 }
 // Defer fixed footer until the clipped scrolling content has been painted.
 const drawFoot=foot;let pendingFooter=null;foot=(...args)=>{pendingFooter=args;};
@@ -199,10 +205,10 @@ module.exports = function createPlatform() {
       img.onerror = () => done(null);
       img.src = src;
     },
-    loadLegacy() { try { return api.getStorageSync('parallel-life-v1') || null; } catch (_) { return null; } },
-    load() { try { return api.getStorageSync('parallel-life-mbti-v2') || null; } catch (_) { return { invalid: true }; } },
-    save(value) { try { api.setStorageSync('parallel-life-mbti-v2', value); return true; } catch (_) { return false; } },
-    clear() { try { api.removeStorageSync('parallel-life-mbti-v2'); api.removeStorageSync('parallel-life-v1'); return true; } catch (_) { return false; } },
+    purgeLegacy() { try { api.removeStorageSync('parallel-life-v1'); api.removeStorageSync('parallel-life-mbti-v2'); return true; } catch (_) { return false; } },
+    load() { try { return api.getStorageSync('parallel-life-v3') || null; } catch (_) { return { invalid: true }; } },
+    save(value) { try { api.setStorageSync('parallel-life-v3', value); return true; } catch (_) { return false; } },
+    clear() { try { api.removeStorageSync('parallel-life-v3'); api.removeStorageSync('parallel-life-v1'); api.removeStorageSync('parallel-life-mbti-v2'); return true; } catch (_) { return false; } },
     touch(start, move, end) { api.onTouchStart(start); api.onTouchMove(move); api.onTouchEnd(end); },
     hide(fn) { if (api.onHide) api.onHide(fn); },
     show(fn) { if (api.onShow) api.onShow(fn); },
@@ -218,13 +224,13 @@ module.exports = function createPlatform() {
       api.onKeyboardConfirm(confirm);if(api.onKeyboardComplete)api.onKeyboardComplete(cancel);
       api.showKeyboard({defaultValue:value,maxLength:600,multiple:true,confirmHold:false,confirmType:'done',fail:cancel});
     },
-    exportPoster(draw, done) {
-      if (api.__exportPoster) { try { api.__exportPoster(draw); done(true); } catch (_) { done(false); } return; }
-      let off; try { off = api.createOffscreenCanvas({ type: '2d', width: 1080, height: 1920 }); } catch (_) { done(false); return; }
-      const ctx = off.getContext('2d'); draw(ctx, 1080, 1920);
+    exportPoster(draw, done, height = 1920) {
+      if (api.__exportPoster) { try { api.__exportPoster(draw, height); done(true); } catch (_) { done(false); } return; }
+      let off; try { off = api.createOffscreenCanvas({ type: '2d', width: 1080, height }); } catch (_) { done(false); return; }
+      const ctx = off.getContext('2d'); draw(ctx, 1080, height);
       const finish = ok => done(!!ok);
       if (!api.canvasToTempFilePath) { finish(false); return; }
-      api.canvasToTempFilePath({ canvas: off, destWidth: 1080, destHeight: 1920, success: res => {
+      api.canvasToTempFilePath({ canvas: off, destWidth: 1080, destHeight: height, success: res => {
         const file = res.tempFilePath;
         if (api.saveImageToPhotosAlbum) api.saveImageToPhotosAlbum({ filePath: file, success: () => finish(true), fail: () => { if (api.previewImage) api.previewImage({ urls: [file] }); finish(true); } });
         else if (api.previewImage) { api.previewImage({ urls: [file] }); finish(true); }
@@ -310,6 +316,8 @@ function(module,exports,require){
 'use strict';
 const {scoreMBTI}=require(8);
 const profiles=require(9);
+const depth=require(10);
+const {indicators,colors,rankPartners}=require(11);
 const labels=['个性特征','恋爱与婚姻的优势','恋爱与婚姻的劣势','适合怎样的恋人'];
 function buildRelationshipReport(questions,answers){
  if(!Array.isArray(questions)||questions.length!==36||questions.some(q=>!q||typeof q!=='object')||new Set(questions.map(q=>q.life_id)).size!==6)return null;
@@ -317,15 +325,13 @@ function buildRelationshipReport(questions,answers){
  const p=profiles[result.code];
  const fallback={name:'待辨倾向',line:'两边都能用，不必急着站队。',traits:'这次作答有维度持平，暂不归入一个固定类型。',strengths:'你在不同情境中使用了不同方式，可以逐项看看哪些做法帮助了彼此。',weaknesses:'单靠本次作答不能判断哪种方式更稳定；把具体情境说清，比硬套一种人格更有用。',partner:'愿意听你解释具体需要，并能一起协商节奏、边界与分工的人。'};
  const profile=p||fallback;
- const near=Object.entries(result.axes).filter(([,a])=>Math.abs(a.percentLeft-50)<12).map(([k])=>k);
- const similar=p?(p.code[0]==='E'?'I':'E')+p.code.slice(1):null;
- const complement=p?p.code.slice(0,2)+(p.code[2]==='T'?'F':'T')+p.code[3]:null;
- const matching=p?`${profile.partner} 可讨论的类型示例：${similar}（${profiles[similar].name}），在信息、决策和安排偏好上较接近，需协调社交节奏；${complement}（${profiles[complement].name}），可练习兼顾理由与感受，需避免互相否定。`:profile.partner;
- const sections=[profile.traits,profile.strengths,profile.weaknesses,matching].map((text,i)=>({title:labels[i],text}));
- const evidence=Object.keys(result.axes).map(axis=>result.evidence.find(e=>e.axis===axis&&(!p||p.code.includes(e.pole)))||result.evidence.find(e=>e.axis===axis)).filter(Boolean);
- return {title:'你在亲密关系里的样子',code:result.code,name:profile.name,line:profile.line,sections,axes:result.axes,evidence,near,
-  caveat:'原创MBTI框架倾向测试，非官方量表；类型文案是解读，不是命运。',
-  matchingNote:'类型示例是沟通练习，不是经研究验证的最佳配对。是否尊重边界、回应需要和兑现承诺，更值得观察。'};
+
+ const metrics=indicators.map(d=>({...d,value:Math.round(result.axes[d.axis].percentLeft),rightValue:100-Math.round(result.axes[d.axis].percentLeft),near:Math.abs(result.axes[d.axis].percentLeft-50)<12}));
+ const extra=depth[result.code]||['','',''];
+ const sections=[profile.traits+extra[0],profile.strengths+extra[1],profile.weaknesses+extra[2],profile.partner+' 相处前先聊清独处时间、金钱安排与吵架后的修复方式；偏好合得来，也需要日常的尊重和兑现。'].map((text,i)=>({title:labels[i],text}));
+ return {title:'你在亲密关系里的样子',code:result.code,name:profile.name,line:profile.line,sections,metrics,color:colors[result.code]||'#425668',rankings:rankPartners(result.code,profiles),
+  caveat:'恋爱人格探索 · 仅供娱乐参考',matchingNote:'游戏内配对建议，不代表现实关系成功率。'};
+
 }
 module.exports={buildRelationshipReport,profiles};
 
@@ -439,6 +445,52 @@ const rows=[
 ['ENTJ','掌舵人','目标是共同幸福，方向盘却总在你手里。','你习惯向外组织行动、关注整体方向，并用明确标准推进决定。','恋爱里敢表态、肯投入资源；婚姻里能面对长期难题，带着两人寻找可执行路径。','你可能把“我是在为我们好”当成越过商量的理由。决定再正确，少了同意也会伤关系。','愿意共同承担目标，同时有自己的主张、敢与你平等协商的人。']
 ];
 module.exports=Object.fromEntries(rows.map(([code,name,line,traits,strengths,weaknesses,partner])=>[code,{code,name,line,traits,strengths,weaknesses,partner}]));
+
+},
+function(module,exports,require){
+'use strict';
+module.exports={
+ ISTJ:['你慢慢确认一个人，也希望关系能经得起重复的日常。被信任时，你更愿意把对方纳入自己的生活秩序。','面对共同目标，你擅长拆出下一步，而不是只说“以后会好的”。稳定的兑现，是你的浪漫。','把“正确做法”暂时放一边，先问对方这次最难受的是什么。计划可以协商，感受不需要通过审核。'],
+ ISFJ:['你常常先察觉别人哪里不舒服，自己的需要却要排队。越在乎一个人，越容易用照料代替开口。','你能让伴侣感到，普通的一天也有人记挂。建立共同生活时，这种持续照顾比偶尔的大场面更有力量。','别等委屈积满才要求对方读懂你。把一句“都可以”换成一个真实偏好，也把家务分工说到具体。'],
+ INFJ:['你不满足于有人陪，更希望有人理解你在意什么。小细节之所以有分量，往往因为它触碰了你对整段关系的期待。','你愿意追问争执背后的需要，帮助彼此找到共同方向。两个人谈未来时，你会提醒对方别丢掉最初在乎的东西。','先核对，再解释。把“你肯定不在乎”改成“这件事让我失落，你当时是怎么想的”，能少走很多内心独角戏。'],
+ INTJ:['你确认关系之前会观察很久；确认之后，容易把解决问题当成参与感。喜欢一个人，意味着愿意为共同未来认真动脑。','困难出现时，你能从眼前情绪里抽身看结构，找到可持续的安排。共同储蓄、职业选择或搬家都能成为你表达在乎的方式。','不要把伴侣的脆弱理解成方案不够好。先确认对方需要倾听还是建议，再发挥你的解决能力。'],
+ ISTP:['你更相信相处中的实际体验，不爱被一套固定说法框住。关系越轻松，你越容易自然地付出。','你愿意亲手处理麻烦，也能在原计划失灵时迅速换办法。给伴侣的安全感，常来自那句“我来看看”。','需要独处没有错，但离开对话前要留下返回时间。别让对方只能靠追问确认你还愿意参与这段关系。'],
+ ISFP:['你很在意心意是否出于自愿，也希望感情保有自己的温度。被催着表达时，原本想靠近的话反而说不出来。','你能认真对待伴侣的小偏好，不急着把对方改成标准答案。共同生活中，你带来的是可以做自己的松弛。','练习在还不太委屈时就说出来。表达不同意并不等于制造冲突，它让对方有机会真正照顾到你。'],
+ INFP:['你希望爱情不仅能一起生活，还能让内心有地方安放。越珍惜一个人，越容易替对方解释那些令你失望的事。','你能看见伴侣不容易被别人理解的一面，也愿意认真守护这份独特。困难时期，你常能帮两个人找回继续努力的意义。','把潜力和现实分开看：对方已经做了什么，比你相信对方以后会怎样更有判断力。体谅也需要边界和期限。'],
+ INTP:['你需要关系里能自由提问、保留思考空间。想清楚再表达很自然，但伴侣未必知道你沉默时也在认真参与。','你能帮助两个人拆开“必须这样”的惯例，商量适合自己的生活方式。分歧不一定让你退缩，也可能让你更想弄明白。','别把每一次倾诉都变成讨论赛。先接住一句“听起来你很难受”，再决定要不要分析原因。'],
+ ESTP:['你倾向通过共同经历确认感觉，行动比长篇设想更让你有参与感。越有现场反馈，你越容易投入。','你敢于面对变化，也常能在紧张时刻先带大家动起来。伴侣遇到现实困难时，你能提供直接可用的支持。','临时决定影响两个人时，先停半分钟商量。自由并不是免除后果，尤其是金钱、时间和共同承诺。'],
+ ESFP:['你喜欢能感受到回应的相处，笑声、陪伴与一起做事都很重要。关系变冷时，你往往先试着把气氛带回来。','你让对方知道，生活不只是任务清单。即使进入稳定婚姻，你也愿意为两个人制造值得记住的小片段。','有些难题不能靠一次约会翻篇。把预算、不满和分工各留出一段安静谈话，快乐才不用承担全部修复任务。'],
+ ENFP:['你很容易看见一个人身上的可能，也愿意把自己的世界打开给对方。热情是真实的，但注意力需要主动分配。','你能给伴侣鼓励和新视角，让两个人在变化中仍保有好奇心。愿意共同探索，是你让关系保持活力的方式。','少许诺一个惊喜，多兑现一个小约定。忙不过来时，直接说明优先级，比让对方等下一阵热情更可靠。'],
+ ENTP:['你喜欢能接住想法、允许差异的关系。碰撞观点让你感到亲近，但对方可能把同一次碰撞理解成不被支持。','你不轻易接受“只能这样”，因此能帮两个人找到新的安排。面对僵局，你的好奇和变通可能打开另一扇门。','对方说受伤时，别急着证明另一种解释也成立。先确认影响，再讨论事实；聪明不必每次都表现为反驳。'],
+ ESTJ:['你喜欢把彼此的期待讲清，也愿意推动事情落地。关系中的模糊和拖延，往往比忙碌本身更消耗你。','你能让共同目标有负责人、有期限、有后续。伴侣不用独自猜测下一步，这份可靠是长期生活的重要支撑。','把“就按这个来”换成“这个办法你能接受吗”。对方的慢节奏不一定是不负责，也可能是在形成自己的判断。'],
+ ESFJ:['你很在意两个人是否保持连接，也容易把照顾关系当成自己的任务。回应越明确，你越能放心表达热情。','你愿意主动经营见面、家庭往来和日常照料，让相处有可感知的温度。遇到困难时，你也会尝试连接外部支持。','别把每一次沉默都归因于自己做得不够好。给伴侣空间的同时，也说清你需要的回应频率和家庭边界。'],
+ ENFJ:['你常能看见两个人可以走向哪里，也愿意为这份可能付出。难点是，你心里的好未来未必是对方此刻想要的。','你愿意把需要带进讨论，鼓励伴侣表达和尝试。共同面对人生变化时，你能帮助双方重新找到连接。','帮助之前先问一句“你希望我怎么陪你”。允许伴侣暂时停在原地，也允许自己不必担任每一段关系的教练。'],
+ ENTJ:['你偏好有方向、能共同推进的关系。投入常常体现为时间、资源和决定；越认真，越容易不自觉接管全局。','你愿意正面面对大问题，也能把复杂目标变成行动。在家庭面临选择时，你能提供组织力和担当。','把参与权真正留给对方，而不是等方案定好再征求意见。两个人共同认可的次优解，可能比你单独选出的最优解更适合婚姻。']
+};
+
+},
+function(module,exports,require){
+'use strict';
+const indicators=[
+ {axis:'EI',name:'亲密充电',left:'热闹充电',right:'独处回电',hint:'靠互动恢复精神，还是靠安静找回状态'},
+ {axis:'SN',name:'心动视角',left:'细节感知',right:'可能想象',hint:'先看眼前的细节，还是先想未来的可能'},
+ {axis:'TF',name:'关系判断',left:'讲理优先',right:'感受优先',hint:'先理清原则，还是先照顾具体感受'},
+ {axis:'JP',name:'相处节奏',left:'提前安排',right:'随性调整',hint:'有计划更安心，还是留余地更自在'}
+];
+const colors={ISTJ:'#2456A6',ISFJ:'#176B68',INFJ:'#774191',INTJ:'#334A78',ISTP:'#49616E',ISFP:'#97531C',INFP:'#B13F68',INTP:'#6746A3',ESTP:'#AD452B',ESFP:'#925B00',ENFP:'#A5337A',ENTP:'#5B509B',ESTJ:'#6E592B',ESFJ:'#287343',ENFJ:'#126B8A',ENTJ:'#953747'};
+// Original game recommendations; scores describe our rubric, not success odds.
+function rankPartners(code,profiles){
+ if(!profiles[code])return [];
+ const items=Object.values(profiles).map(p=>{
+  const vision=code[1]===p.code[1],rhythm=code[3]===p.code[3],balance=code[2]!==p.code[2];
+  const score=(vision?3:0)+(rhythm?3:0)+(balance?2:1)+1;
+  const reason=(vision?'看待生活的角度接近':'一个盯细节，一个看可能')+'，'+(rhythm?'日常节奏更容易对上':'需要商量计划与临时变化')+'。'+(balance?'理由与感受可以互相补位，但别把差异当成谁更正确。':'判断事情的语言相近，也要防止一起忽略另一面。')+(code[0]===p.code[0]?'亲密充电方式相近，也要保留各自的安排。':'一个靠互动回电，一个靠独处恢复，给彼此留出空间。');
+  return {id:p.code,name:p.name,color:colors[p.code],score,reason};
+ }).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+ const scores=[...new Set(items.map(p=>p.score))];
+ return items.map(p=>({...p,rank:scores.indexOf(p.score)+1,tied:items.filter(o=>o.score===p.score).length>1}));
+}
+module.exports={indicators,colors,rankPartners};
 
 },
 function(module,exports,require){
