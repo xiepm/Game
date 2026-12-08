@@ -4,17 +4,18 @@
 const createPlatform = require(1);
 const {round} = require(2);
 const data = require(3);
-const {buildReport} = require(7);
+const {buildRelationshipReport,profiles} = require(7);
+const {questions:mbtiQuestions}=require(10);
 
 const P=createPlatform(), c=P.ctx;
 let W=P.width,H=P.height;
 const COL={paper:'#f7f8fa',ink:'#25362e',muted:'#89938d',coral:'#07a956',line:'#e6eae7',wash:'#edf6ef',white:'#ffffff'};
 const PAD=20;
 let CW=W-PAD*2,TOP=P.navBottom,BOTTOM=H-P.bottom-76;
-let state={version:1,edition:'female',mode:36,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'home',started:false,reducedMotion:false};
+let state={version:2,edition:'female',mode:36,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'home',started:false,reducedMotion:false};
 let screen='home',scroll=0,maxScroll=0,selected=null,hits=[],focusIndex=-1,toast='',confirmAction=null,reportKind=16,reportPage=0,reportScores=false,libraryKind=16,libraryPage=0;
 let restored=false,storageIssue=false,choiceLockedUntil=0;
-function bank(){return data.editions[state.edition].questions.filter(q=>state.mode===72||q.replicate===1);}
+function bank(){return mbtiQuestions.filter(q=>state.mode===72||q.replicate===1);}
 function lives(){return data.editions[state.edition].lives;}
 function life(){return lives().find(l=>l.id===state.lifeId)||lives()[0];}
 function questions(){return bank().filter(q=>q.life_id===state.lifeId);}
@@ -26,8 +27,9 @@ function count(){return bank().filter(validAnswer).length;}
 function reportReady(){return bank().every(validAnswer);}
 function persist(){state.screen=screen;storageIssue=!P.save(state);}
 const saved=P.load();
+if(!saved&&P.loadLegacy())toast='题目已更新，旧答案保留；新版需重新作答。';
 if(saved){
- const valid=saved.version===1&&['male','female'].includes(saved.edition)&&[36,72].includes(saved.mode)&&saved.answers&&typeof saved.answers==='object'&&!Array.isArray(saved.answers)&&typeof saved.started==='boolean'&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<(saved.mode===72?12:6)&&/^L[1-6]$/.test(saved.lifeId);
+ const valid=saved.version===2&&['male','female'].includes(saved.edition)&&saved.mode===36&&saved.answers&&typeof saved.answers==='object'&&!Array.isArray(saved.answers)&&typeof saved.started==='boolean'&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<(saved.mode===72?12:6)&&/^L[1-6]$/.test(saved.lifeId);
  if(valid){state={...state,...saved};const known=bank();const entries=Object.entries(state.answers);if(entries.every(([id,v])=>known.some(q=>q.question_id===id&&(v===null||q.choices.some(o=>o.choice_id===v))))){restored=!!state.started;}else{state.answers={};state.started=false;toast='旧记录无法读取，可以重新开始。';}}
  else toast='记录版本不兼容，可以清除后重新开始。';
 }
@@ -47,7 +49,7 @@ function header(){
  if(screen!=='home'){c.strokeStyle=COL.ink;c.lineWidth=2;c.beginPath();c.moveTo(PAD+8,y+2);c.lineTo(PAD+1,y+9);c.lineTo(PAD+8,y+16);c.stroke();c.lineWidth=1;txt('返回',PAD+18,y+2,14,COL.ink);hit(8,P.navTop,76,TOP-P.navTop,'返回',back,true);}else{txt('设置',PAD,y+2,14,COL.ink);hit(8,P.navTop,64,TOP-P.navTop,'设置',()=>go('settings'),true);}
 }
 function back(){if(confirmAction){confirmAction=null;render();return;}if(screen==='poster'){go('report');return;}if(screen==='story'){go('prologue');return;}go('home',true);}
-function restart(){confirmAction={title:'重新开始一段旅程？',text:'这会清除当前答案与报告补充。',run:()=>{state={version:1,edition:state.edition,mode:state.mode,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'setup',started:false,reducedMotion:state.reducedMotion};restored=false;go('setup');}};render();}
+function restart(){confirmAction={title:'重新开始一段旅程？',text:'这会清除当前答案与报告补充。',run:()=>{state={version:2,edition:state.edition,mode:state.mode,answers:{},reflections:{},trail:[],lifeId:'L1',index:0,screen:'setup',started:false,reducedMotion:state.reducedMotion};restored=false;go('setup');}};render();}
 const lifeOrderIds=['L1','L4','L3','L6','L5','L2'];
 const lifeGuide={
  L1:{pressure:'时间不够的时候，你怎么对待亲密关系。',tag:'时间不够'},
@@ -89,8 +91,8 @@ function home(){let y=TOP+18;txt('测一下你的恋爱人格',PAD,y,12,COL.mute
 }
 function setup(){let y=heading('','选择你的视角');
  button('女生视角',PAD,y,(CW-12)/2,62,()=>{state.edition='female';render();},state.edition==='female'?'active':'secondary');button('男生视角',PAD+(CW+12)/2,y,(CW-12)/2,62,()=>{state.edition='male';render();},state.edition==='male'?'active':'secondary');y+=92;
- txt('想走多远？',PAD,y,22,COL.ink,'600','sans-serif');y+=42;
- for(const m of [36,72]){box(PAD,y,CW,94,state.mode===m?'#eaf8ef':COL.white,state.mode===m?COL.ink:COL.line);txt(m===36?'轻旅程 · 36个选择':'深旅程 · 72个选择',PAD+18,y+17,19,COL.ink,'600');txt(m===36?'走过六段人生，适合第一次探索':'每个阶段多一次抉择，看看细微差异',PAD+18,y+52,12,COL.muted);hit(PAD,y,CW,94,`${m}题`,()=>{state.mode=m;render();});y+=108;}
+ txt('六段人生，36个选择',PAD,y,22,COL.ink,'600','sans-serif');y+=42;
+ for(const m of [36]){box(PAD,y,CW,94,state.mode===m?'#eaf8ef':COL.white,state.mode===m?COL.ink:COL.line);txt(m===36?'轻旅程 · 36个选择':'深旅程 · 72个选择',PAD+18,y+17,19,COL.ink,'600');txt(m===36?'走过六段人生，适合第一次探索':'每个阶段多一次抉择，看看细微差异',PAD+18,y+52,12,COL.muted);hit(PAD,y,CW,94,`${m}题`,()=>{state.mode=m;render();});y+=108;}
  foot('开始第一段',start);return y+24;
 }
 function lifeList(){const list=orderedLives();let y=heading('','补答跳过的情境',`${list.filter(completed).length}/6 段已完成 · ${count()}/${state.mode}`);
@@ -114,7 +116,7 @@ function radar(result,x,y,w){const cx=x+w/2,cy=y+132,r=Math.min(91,w*.27),ds=dat
  c.beginPath();ds.forEach((d,i)=>{const a=i*Math.PI*2/9-Math.PI/2,v=(result.scores[d.id]||0)/100,xx=cx+Math.cos(a)*r*v,yy=cy+Math.sin(a)*r*v;i?c.lineTo(xx,yy):c.moveTo(xx,yy);});c.closePath();c.fillStyle='rgba(7,169,86,.15)';c.fill();c.strokeStyle=COL.coral;c.lineWidth=2;c.stroke();c.lineWidth=1;
 }
 function section(title,y){txt(title,PAD,y,20,COL.ink,'600','sans-serif');return y+37;}
-function currentReport(){return buildReport(bank(),state.answers,16,state.reflections);}
+function currentReport(){return buildRelationshipReport(bank(),state.answers);}
 const sceneSrc=['scenes/l1.jpg','scenes/l2.jpg','scenes/l3.jpg','scenes/l4.jpg','scenes/l5.jpg','scenes/l6.jpg'];
 const portraitSrc={'日历恋人':'portraits/calendar-lover.jpg','边界先行':'portraits/boundary.jpg','有话直说':'portraits/speak.jpg','慢热留白':'portraits/slow.jpg','先试再说':'portraits/trial.jpg','善后专家':'portraits/repair.jpg','以后再说':'portraits/later.jpg','不肯将就':'portraits/refuse.jpg'};
 const imageCache={};
@@ -123,67 +125,32 @@ function portraitImage(name){return cachedImage(portraitSrc[name]);}
 function drawLifeScene(ctx,x,y,w,h,index){const art=cachedImage(sceneSrc[index]);const r=Math.min(22,w*.12);if(art&&art.img)drawCover(ctx,art.img,x,y,w,h,r);else{ctx.save();round(ctx,x,y,w,h,r);ctx.fillStyle='#e7ece9';ctx.fill();ctx.restore();}}
 function drawLifeGrid(ctx,x,y,w,h){const gap=w*.026,dw=(w-gap*2)/3,dh=(h-gap)/2;for(let i=0;i<6;i++)drawLifeScene(ctx,x+(i%3)*(dw+gap),y+Math.floor(i/3)*(dh+gap),dw,dh,i);}
 function drawCover(ctx,img,x,y,w,h,r){ctx.save();round(ctx,x,y,w,h,r);ctx.clip();const ir=img.width/img.height,box=w/h;let sx=0,sy=0,sw=img.width,sh=img.height;if(ir>box){sw=img.height*box;sx=(img.width-sw)/2;}else{sh=img.width/box;sy=(img.height-sh)*.12;}ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);ctx.restore();}
-function paintPoster(ctx,w,h,portrait){
- const wrapAt=(text,x,y,width,size,lh,color,weight)=>{ctx.font=`${weight} ${size}px sans-serif`;ctx.fillStyle=color;let line='';const rows=[];for(const ch of String(text)){if(ctx.measureText(line+ch).width>width&&line){rows.push(line);line=ch;}else line+=ch;}if(line)rows.push(line);rows.forEach((row,i)=>ctx.fillText(row,x,y+i*lh));return y+rows.length*lh;};
- ctx.textBaseline='top';ctx.textAlign='left';ctx.fillStyle='#f7f8fa';ctx.fillRect(0,0,w,h);ctx.fillStyle='#07a956';ctx.fillRect(0,0,w,18);
- const pad=92;let y=128;
- ctx.font='500 36px sans-serif';ctx.fillStyle='#89938d';ctx.fillText('你在亲密关系里的样子',pad,y);y+=88;
- const nameY=y;ctx.font='600 88px sans-serif';ctx.fillStyle='#25362e';ctx.fillText(portrait.name,pad,y);
- const hero=portraitImage(portrait.name);if(hero&&hero.img)drawCover(ctx,hero.img,w-pad-300,nameY-8,280,372,36);
- y+=124;
- y=wrapAt(portrait.line,pad,y,(hero&&hero.img?w-pad*2-330:w-pad*2),42,64,'#25362e','600');
- y=Math.max(y,nameY+380)+48;
- ctx.font='600 32px sans-serif';ctx.fillStyle='#07a956';ctx.fillText('锐评',pad,y);y+=64;
- portrait.cuts.forEach((cut,i)=>{ctx.font='600 34px sans-serif';ctx.fillStyle='#07a956';ctx.fillText(String(i+1).padStart(2,'0'),pad,y);y=wrapAt(cut,pad+72,y,w-pad*2-72,36,54,'#25362e','500');y+=40;});
- if(portrait.quote){y+=16;ctx.fillStyle='#ffffff';round(ctx,pad,y,w-pad*2,210,28);ctx.fill();ctx.font='500 30px sans-serif';ctx.fillStyle='#89938d';ctx.fillText('你刚刚就是这么选的',pad+36,y+32);wrapAt(`「${portrait.quote.title}」里，你选了「${portrait.quote.choice}」`,pad+36,y+84,w-pad*2-72,32,48,'#25362e','500');}
- ctx.font='28px sans-serif';ctx.fillStyle='#89938d';ctx.fillText('平行人生 · 娱乐体验，非心理诊断',pad,h-96);
+
+function paintPoster(ctx,w,h,r){
+ ctx.fillStyle='#f7f8fa';ctx.fillRect(0,0,w,h);ctx.textBaseline='top';let y=70;const pad=65;
+ function text(t,size=30,color='#25362e'){ctx.font=size+'px sans-serif';ctx.fillStyle=color;let line='';for(const ch of t){if(ctx.measureText(line+ch).width>w-pad*2){ctx.fillText(line,pad,y);y+=size*1.5;line=ch;}else line+=ch;}if(line){ctx.fillText(line,pad,y);y+=size*1.5;}y+=12;}
+ text(r.title,30);text(r.name+' · '+r.code,60,'#07a956');text(r.line,35);text('本次选择比例，非类型概率',23);
+ for(const [axis,a] of Object.entries(r.axes))text(axis+'  '+a.left+' '+Math.round(a.percentLeft)+'% / '+a.right+' '+Math.round(100-a.percentLeft)+'%',25);
+ for(const part of r.sections){text(part.title,32,'#07a956');text(part.text,29);}
+ text('你的作答线索',30,'#07a956');for(const ev of r.evidence.slice(0,2))text(ev.title+'：'+ev.choiceText,25);text(r.matchingNote,23);text(r.caveat,23);
 }
-function savePoster(){const reportData=currentReport();if(!reportData||!reportData.portrait)return;P.exportPoster((ctx,w,h)=>paintPoster(ctx,w,h,reportData.portrait),ok=>{toast=ok?'长图已生成，可以保存后发给别人。':'这台设备暂时存不了图片，可以截图分享。';render();});}
+function savePoster(){const r=currentReport();if(!r)return;P.exportPoster((ctx,w,h)=>paintPoster(ctx,w,h,r),ok=>{toast=ok?'长图已生成。':'暂时无法保存，可以截图。';render();});}
 function report(){
- const reportData=currentReport();
- if(!reportData||!reportData.portrait)return lifeList();
- const portrait=reportData.portrait,art=portraitImage(portrait.name);
- const inset=20,faceW=art?112:0,faceH=art?140:0,textW=CW-inset*2-faceW-(art?16:0);
- const lineLs=lines(portrait.line,CW-inset*2,16,'600');
- const rowH=Math.max(72,faceH),cardH=inset+rowH+18+lineLs.length*26+inset;
- let y=TOP+16;
- box(PAD,y,CW,cardH,COL.white,null,22);
- const nameTop=y+inset+(rowH-62)/2;
- txt('你在亲密关系里的样子',PAD+inset,nameTop,13,COL.muted);
- wrap(portrait.name,PAD+inset,nameTop+22,textW,32,COL.ink,40,'600');
- if(art&&art.img)drawCover(c,art.img,PAD+CW-inset-faceW,y+inset,faceW,faceH,18);
- c.strokeStyle=COL.line;c.beginPath();c.moveTo(PAD+inset,y+inset+rowH+8);c.lineTo(PAD+CW-inset,y+inset+rowH+8);c.stroke();
- wrap(portrait.line,PAD+inset,y+inset+rowH+18,CW-inset*2,16,COL.ink,26,'600');
- y+=cardH+26;
- txt('锐评',PAD+4,y,13,COL.coral,'600');y+=20;
- portrait.cuts.forEach((cut,i)=>{const bodyW=CW-inset*2-40,ls=lines(cut,bodyW,16),h=Math.max(72,18+ls.length*25+18);box(PAD,y,CW,h,COL.white,null,16);txt(String(i+1).padStart(2,'0'),PAD+inset,y+18,13,COL.coral,'600');wrap(cut,PAD+inset+40,y+16,bodyW,16,COL.ink,25);y+=h+10;});
- if(portrait.quote){y+=6;const body=`「${portrait.quote.title}」里，你选了「${portrait.quote.choice}」`,ls=lines(body,CW-inset*2,15),h=16+20+8+ls.length*24+16;box(PAD,y,CW,h,'#edf5f0',null,16);txt('你刚刚就是这么选的',PAD+inset,y+16,12,COL.muted);wrap(body,PAD+inset,y+42,CW-inset*2,15,COL.ink,24);y+=h+18;}
- txt('娱乐体验 · 非心理诊断',PAD+4,y,12,COL.muted);y+=24;
- foot('生成我的人格画像长图',()=>go('poster'));
- return y+8;
+ const r=currentReport();if(!r)return lifeList();let y=heading(r.code,r.name,r.line);txt('本次选择比例，非类型概率',PAD,y,12,COL.muted);y+=28;
+ for(const [axis,a] of Object.entries(r.axes)){txt(axis+'  '+a.left+' '+Math.round(a.percentLeft)+'% / '+a.right+' '+Math.round(100-a.percentLeft)+'%',PAD,y,14,COL.ink);y+=25;box(PAD,y,CW,4,COL.line,null,2);if(a.percentLeft>0)box(PAD,y,CW*a.percentLeft/100,4,COL.coral,null,2);y+=24;}
+ if(r.near.length){y=wrap(r.near.join('、')+' 接近中点，换个情境可能换一边。',PAD,y,CW,13,COL.muted,22);y+=16;}
+ r.sections.forEach((part,i)=>{y=wrap(String(i+1).padStart(2,'0')+' · '+part.title,PAD,y,CW,20,COL.coral,29,'600');y+=12;y=wrap(part.text,PAD,y,CW,16,COL.ink,27);y+=24;});
+ y=wrap(r.matchingNote,PAD,y,CW,13,COL.muted,22);y+=24;
+ txt('你的作答线索',PAD,y,18,COL.ink,'600');y+=32;
+ for(const ev of r.evidence){y=wrap(ev.axis+' · '+ev.title,PAD,y,CW,13,COL.coral,23);y=wrap(ev.choiceText,PAD,y+5,CW,15,COL.ink,25);y+=18;}
+ y=wrap(r.caveat,PAD,y,CW,12,COL.muted,21);y+=18;button('研究依据',PAD,y,CW,42,()=>go('research'));y+=60;
+ foot('保存分析长图',savePoster,true,{label:'修改答案',fn:editAnswers});return y;
 }
-function poster(){
- const reportData=currentReport();
- if(!reportData||!reportData.portrait)return report();
- const portrait=reportData.portrait,art=portraitImage(portrait.name);
- const inset=20,faceW=art?112:0,faceH=art?140:0,textW=CW-inset*2-faceW-(art?16:0);
- const lineLs=lines(portrait.line,CW-inset*2,16,'600');
- const rowH=Math.max(72,faceH),cardH=inset+rowH+18+lineLs.length*26+inset;
- let y=TOP+16;
- txt('长图预览',PAD+4,y,13,COL.muted);y+=24;
- box(PAD,y,CW,cardH,COL.white,null,22);
- const nameTop=y+inset+(rowH-62)/2;
- txt('你在亲密关系里的样子',PAD+inset,nameTop,13,COL.muted);
- wrap(portrait.name,PAD+inset,nameTop+22,textW,32,COL.ink,40,'600');
- if(art&&art.img)drawCover(c,art.img,PAD+CW-inset-faceW,y+inset,faceW,faceH,18);
- c.strokeStyle=COL.line;c.beginPath();c.moveTo(PAD+inset,y+inset+rowH+8);c.lineTo(PAD+CW-inset,y+inset+rowH+8);c.stroke();
- wrap(portrait.line,PAD+inset,y+inset+rowH+18,CW-inset*2,16,COL.ink,26,'600');
- y+=cardH+22;
- portrait.cuts.forEach((cut,i)=>{const bodyW=CW-inset*2-40,ls=lines(cut,bodyW,16),h=Math.max(72,18+ls.length*25+18);box(PAD,y,CW,h,COL.white,null,16);txt(String(i+1).padStart(2,'0'),PAD+inset,y+18,13,COL.coral,'600');wrap(cut,PAD+inset+40,y+16,bodyW,16,COL.ink,25);y+=h+10;});
- if(portrait.quote){y+=6;const body=`「${portrait.quote.title}」里，你选了「${portrait.quote.choice}」`,ls=lines(body,CW-inset*2,15),h=16+ls.length*24+16;box(PAD,y,CW,h,'#edf5f0',null,16);wrap(body,PAD+inset,y+16,CW-inset*2,15,COL.ink,24);y+=h+16;}
- txt('保存后即可发给别人。娱乐体验，非心理诊断。',PAD+4,y,12,COL.muted);y+=24;
- foot('保存长图',savePoster);
- return y+8;
+function poster(){return report();}
+function research(){let y=heading('参考资料','研究依据');
+ const refs=[['四轴含义','Myers & Briggs Foundation：E/I、S/N、T/F、J/P是偏好描述，不是能力或道德高低。'],['没有最佳配对表','Myers & Briggs Foundation 的关系说明明确：没有更成功的固定类型组合。报告中的类型例子为编辑推演。'],['婚姻与人格相似','Dyrenforth等（2010），三国代表性夫妻样本：控制双方各自人格后，相似性解释的满意度差异不足0.5%。PMID:20718544。'],['关系质量','Joel等（2020），43项纵向研究、11196对伴侣：关系本身的感知变量比个体特征更有预测价值；预测关联不等于因果。DOI:10.1073/pnas.1917036117。'],['类型的边界','McCrae与Costa（1989）未支持天然二分类型；本游戏保留百分比及接近中点提示。DOI:10.1111/j.1467-6494.1989.tb00759.x。']];
+ for(const [title,body] of refs){y=wrap(title,PAD,y,CW,19,COL.coral,28,'600');y=wrap(body,PAD,y+10,CW,15,COL.ink,26)+24;}
+ y=wrap('这些资料支持维度解释与关系观察原则，不验证本游戏题目、昵称、锐评或类型配对。完整链接见仓库 design/RESEARCH.md。',PAD,y,CW,13,COL.muted,23);foot('返回报告',()=>go('report'));return y+24;
 }
 function library(){let y=heading('','人格图鉴');button('16型原型',PAD,y,(CW-12)/2,42,()=>{libraryKind=16;libraryPage=0;go('library');},libraryKind===16?'active':'secondary');button('24型策略',PAD+(CW+12)/2,y,(CW-12)/2,42,()=>{libraryKind=24;libraryPage=0;go('library');},libraryKind===24?'active':'secondary');y+=65;
  const arr=libraryKind===16?data.types16:data.types24;
@@ -195,7 +162,7 @@ function settings(){let y=heading('留白与边界','设置与隐私');y=section
 }
 function render(){if(screen==='report'&&!reportReady())screen='lives';hits=[];c.clearRect(0,0,W,H);c.fillStyle=COL.paper;c.fillRect(0,0,W,H);c.save();c.beginPath();c.rect(0,TOP,W,BOTTOM-TOP);c.clip();c.translate(0,-scroll);
  // Footer is drawn outside the scroll transform after content.
- const end=({home,setup,lives:lifeList,prologue,story:storyScreen,report,poster,library,settings}[screen]||home)();
+ const end=({home,setup,lives:lifeList,prologue,story:storyScreen,report,poster,research,library,settings}[screen]||home)();
  c.restore();maxScroll=Math.max(0,end-BOTTOM+12);header();
  if(pendingFooter){const args=pendingFooter;pendingFooter=null;drawFoot(...args);}
  if(scroll>maxScroll){scroll=maxScroll;render();return;}
@@ -203,7 +170,7 @@ function render(){if(screen==='report'&&!reportReady())screen='lives';hits=[];c.
  if(toast||storageIssue){box(PAD,TOP+6,CW,48,'#fff1d8','#d6b888',10);wrap(storageIssue?'本机存储不可用，退出可能丢失进度。':toast,PAD+12,TOP+17,CW-24,12,COL.ink,17);}
  if(confirmAction){c.fillStyle='rgba(22,41,37,.5)';c.fillRect(0,0,W,H);hits=[];const y=H/2-130;box(PAD,y,CW,258,COL.paper,null,22);wrap(confirmAction.title,PAD+20,y+24,CW-40,21,COL.ink,29,'600');wrap(confirmAction.text,PAD+20,y+82,CW-40,15,COL.muted,25);button('返回',PAD+18,y+188,(CW-46)/2,48,()=>{confirmAction=null;render();},'secondary',true);button('确认',PAD+28+(CW-46)/2,y+188,(CW-46)/2,48,()=>{const run=confirmAction.run;confirmAction=null;run();},'primary',true);}
  if(focusIndex>=0&&hits[focusIndex]){const b=hits[focusIndex];round(c,b.x+2,b.y+2,b.w-4,b.h-4,12);c.strokeStyle=COL.coral;c.lineWidth=3;c.stroke();c.lineWidth=1;}
- P.announce('render',{screen,scroll,maxScroll,answered:count(),visited:bank().filter(answered).length,reportReady:reportReady(),reportTitle:screen==='report'?'你在亲密关系里的样子':null,reportChapter:screen==='report'?reportPage+1:null,reportKind:screen==='report'?reportKind:null,questionId:screen==='story'?question().question_id:null,selectedChoice:screen==='story'?selected:null,lifeId:state.lifeId,questionIndex:state.index,contentTop:TOP,contentBottom:BOTTOM,buttons:hits.map(b=>({label:b.label,x:b.x,y:b.y,w:b.w,h:b.h,fixed:b.fixed}))});
+ P.announce('render',{screen,scroll,maxScroll,answered:count(),visited:bank().filter(answered).length,reportReady:reportReady(),reportTitle:screen==='report'?'你在亲密关系里的样子':null,reportCode:screen==='report'?currentReport().code:null,reportName:screen==='report'?currentReport().name:null,reportChapter:screen==='report'?reportPage+1:null,reportKind:screen==='report'?reportKind:null,questionId:screen==='story'?question().question_id:null,selectedChoice:screen==='story'?selected:null,lifeId:state.lifeId,questionIndex:state.index,contentTop:TOP,contentBottom:BOTTOM,buttons:hits.map(b=>({label:b.label,x:b.x,y:b.y,w:b.w,h:b.h,fixed:b.fixed}))});
 }
 // Defer fixed footer until the clipped scrolling content has been painted.
 const drawFoot=foot;let pendingFooter=null;foot=(...args)=>{pendingFooter=args;};
@@ -232,9 +199,10 @@ module.exports = function createPlatform() {
       img.onerror = () => done(null);
       img.src = src;
     },
-    load() { try { return api.getStorageSync('parallel-life-v1') || null; } catch (_) { return { invalid: true }; } },
-    save(value) { try { api.setStorageSync('parallel-life-v1', value); return true; } catch (_) { return false; } },
-    clear() { try { api.removeStorageSync('parallel-life-v1'); return true; } catch (_) { return false; } },
+    loadLegacy() { try { return api.getStorageSync('parallel-life-v1') || null; } catch (_) { return null; } },
+    load() { try { return api.getStorageSync('parallel-life-mbti-v2') || null; } catch (_) { return { invalid: true }; } },
+    save(value) { try { api.setStorageSync('parallel-life-mbti-v2', value); return true; } catch (_) { return false; } },
+    clear() { try { api.removeStorageSync('parallel-life-mbti-v2'); api.removeStorageSync('parallel-life-v1'); return true; } catch (_) { return false; } },
     touch(start, move, end) { api.onTouchStart(start); api.onTouchMove(move); api.onTouchEnd(end); },
     hide(fn) { if (api.onHide) api.onHide(fn); },
     show(fn) { if (api.onShow) api.onShow(fn); },
@@ -340,373 +308,357 @@ module.exports={"story":{"title":"平行人生：你的恋爱剧本","premise":"
 },
 function(module,exports,require){
 'use strict';
-const {score}=require(8);
-const behaviorTags=require(10);
-
-const outline=[
- ['人格总览','你在爱情里是什么样的人'],
- ['核心偏好','怎样的亲密，让你最自在'],
- ['行为模式','喜欢一个人以后，你会怎样做'],
- ['思维逻辑','你怎样读懂对方的心意'],
- ['内在需要','什么让你真切地感到被爱'],
- ['压力与冲突','当你受伤，两个人之间会发生什么'],
- ['优势与盲点','你带给关系的礼物，以及容易发生的误解'],
- ['相处与成长','怎样爱你，你又可以怎样表达自己']
-];
-// Editorial interpretations of explicitly coded choices, not clinical traits.
-const styles={
- p:{
-  summary:'你会把在乎放进可以兑现的安排里，让靠近有一个落点。',
-  behavior:'在这些情境中，你较常把心意化成具体安排：把时间说清楚，把遇到的难题放到两个人面前一起商量。别人比较容易知道，你准备怎样参与这段关系。',
-  meaning:'你可能不只看一句承诺说得多动听，也看它之后有没有下一步。一次计划改变未必等于不在乎；对方是否继续提出时间和办法，可能更影响你的判断。',
-  need:'这些选择可能指向一种期待：自己被放进对方的生活安排。让你安心的，或许不是每件事都照计划发生，而是变化出现后，对方仍记得为你留一个位置。',
-  gift:'你能把模糊的愿望变成可以一起行动的事，让两个人少一些猜测。',
-  cost:'但安排得周全，有时也会让对方以为你只需要配合，没察觉你也想听见一句主动的邀请。',
-  self:'“这次我可以安排，但我也很期待你主动约我。你有没有想一起做的事？”',
-  partner:'主动提出一次见面的时间和想做的事，让对方知道，这段关系也在你的计划里。',
-  cycle:'你可能先试着把问题变成一个方案。对方若还在表达委屈，可能觉得感受被跳过，于是说得更重；你又可能更急着解释安排。',
-  reopen:'如果对方先承认这次变化对你的影响，再一起定下一个能兑现的下一步，你可能更愿意重新靠近。'
- },
- b:{
-  summary:'你在意彼此靠近时，也能保有自己的意愿与边界。',
-  behavior:'在这些情境中，你较常先问清意愿，再决定公开多少、帮到哪里或怎样共同生活。你给出的关心里，通常会为对方保留选择。',
-  meaning:'你可能会从“有没有先问过我”来理解一份心意。同样是帮助，经过商量的支持与直接替你决定，可能在你心里有很不一样的分量。',
-  need:'这些选择可能指向一种被尊重的期待：你的迟疑不必被催促，你说不时，连接也不会立刻消失。有人愿意先听清你的意愿，可能比替你解决一切更让你感到被理解。',
-  gift:'你会给两个人留出表达不同意愿的位置，相处不必靠默认或勉强。',
-  cost:'但你自己想靠近时也可能习惯先留余地，对方有时只看到了距离，没看见邀请。',
-  self:'“我想保留这部分空间，也想和你亲近。我们能不能一起找个舒服的方式？”',
-  partner:'在替对方安排之前先问一次意愿；对方拒绝某种方式时，也给另一种靠近留下机会。',
-  cycle:'你可能先把不能接受的部分说出来。对方若把边界听成拒绝整段关系，可能更急着求证；你则可能为了守住空间，说得更坚决。',
-  reopen:'如果对方愿意停止越界、先问你能接受什么，而不要求立刻恢复亲密，你可能更愿意继续谈。'
- },
- o:{
-  summary:'你会通过交流靠近一个人，也愿意让自己的想法被听见。',
-  behavior:'在这些情境中，你较常用交流打开关系：表达好感、问问对方的近况，或把自己的难处说出来。你让对方有机会了解你，也给对话留了入口。',
-  meaning:'你可能会留意，对方是否愿意接住一次认真表达。意见不同未必就是疏远；愿不愿意听完、回应具体说了什么，可能更影响你怎样理解这次交流。',
-  need:'这些选择可能指向一种被听见的期待。你或许不需要对方马上赞同或给出答案，而是希望对方记得你为什么在意，并愿意在你说到一半时继续留下。',
-  gift:'你愿意把心意带进对话，让关系有机会从猜测走向了解。',
-  cost:'但当对方需要安静整理时，你期待的回应可能来得更快；你以为在靠近，对方却可能感到被催促。',
-  self:'“这件事对我很重要。我想听你怎么想，也可以等你准备好再谈。”',
-  partner:'先回应对方具体说出的感受，再谈自己的看法；需要暂停时，约好回来继续的时间。',
-  cycle:'你可能想当场说清楚。对方若一时答不上来，可能先沉默；你把沉默理解为没被听见，便说得更多，对方又可能退得更远。',
-  reopen:'如果对方先回应你最在意的那一句，并明确什么时候愿意继续谈，你可能就不必急着把所有话一次说完。'
- },
- s:{
-  summary:'你愿意给关系一点时间，让靠近跟得上自己的节奏。',
-  behavior:'在这些情境中，你较常保留观察或独处的空间，再决定投入多少。你不急着把所有事定下来，而是让相处逐步发生。',
-  meaning:'你可能更愿意从一段时间里的持续表现理解心意，而不只凭某次热烈的表达。对方是否尊重节奏、之后仍愿意联系，可能是你会留意的线索。',
-  need:'这些选择可能指向一种不被催赶的期待：你可以慢一点，也仍然值得等待。如果对方能记得你需要时间，同时把关心清楚地留在那里，你可能更容易放松。',
-  gift:'你给关系留出消化和调整的余地，不必在一时情绪里决定所有事。',
-  cost:'但没有说出口的想念也可能被一起藏起来，对方容易把等待理解成不想继续。',
-  self:'“我需要一点时间，但不是不想理你。我们明晚再聊，可以吗？”',
-  partner:'尊重一段明确的缓冲时间，并按约定再次联系；让等待有边界，也有回应。',
-  cycle:'你可能先拉开一点距离整理自己。对方若不知道这段安静要持续多久，可能更频繁追问；你又可能为了喘口气，退得更远。',
-  reopen:'如果对方给你一段约好的缓冲，而你也明确表示还愿意回来谈，重新靠近可能会容易一些。'
- },
- t:{
-  summary:'你愿意边相处边调整，让承诺留有共同商量的空间。',
-  behavior:'在这些情境中，你较常提出试一段时间、再回来看看。你愿意行动，也会给两个人保留修订安排的机会。',
-  meaning:'你可能不把调整本身看作退缩，而更看重两个人是否愿意一起回顾。同一个计划能否容纳新的现实，可能是你理解这份承诺的重要部分。',
-  need:'这些选择可能指向一种可以一起变化的期待。你希望自己说出新的想法时，对方不急着把它理解成反悔，而愿意看看你经历了什么。',
-  gift:'你能为关系找到试行的办法，让很大的决定有机会拆成可以体验的小步。',
-  cost:'但如果下一次回顾没有约定，对方可能不知道这份安排何时才会稳定下来。',
-  self:'“我们先这样试一个月，到时都说说哪里舒服、哪里需要改。”',
-  partner:'愿意一起试行，也记得约好的回顾时间；让调整成为双方参与的事。',
-  cycle:'你可能想先换一个办法试试。对方若此刻更需要确定，可能把试行听成不愿承诺；你又可能觉得自己没有调整的余地。',
-  reopen:'如果对方愿意一起确定试行的边界和回顾时间，你可能更愿意把新的安排认真试下去。'
- },
- r:{
-  summary:'你会留意关系受到的影响，也愿意寻找修补的办法。',
-  behavior:'在这些情境中，你较常回应失约或误会带来的影响，再提出补救。你不会只让事情停在解释原因，而是尝试给关系一个后续。',
-  meaning:'你可能会从一个人怎样面对失误来理解心意。是否承认影响、是否记得之后做出改变，可能比一句“我不是故意的”更有分量。',
-  need:'这些选择可能指向一种感受被认真对待的期待。你希望失望不被一句道理抹掉，而是有人看见这件事为什么会让你难过，并愿意陪你把它修好。',
-  gift:'你愿意为关系中的影响负责，也给不完美的相处留下修复的可能。',
-  cost:'但如果你总是先提出补救，对方可能渐渐习惯由你收拾局面，忽略了你也需要被照顾。',
-  self:'“我愿意一起修好这件事，也需要知道你准备怎样参与。”',
-  partner:'具体承认造成的影响，再兑现一个小的修复动作，不把全部重建工作留给对方。',
-  cycle:'你可能先试着补救。对方若仍未消气，可能暂时拒绝；你又可能以为努力没有被看见，急着证明自己已经做得够多。',
-  reopen:'如果对方能承认你的修复意愿，同时说清还有哪里受伤，你可能更容易继续投入，而不是急着结束这次争执。'
- },
- u:{
-  summary:'有些决定，你会先留到以后，等自己有余力再面对。',
-  behavior:'在这些情境中，你较常先处理眼前的事，把关系中的某些问题留到以后。这给了你暂时的余地，但你的打算也可能还没有被对方知道。',
-  meaning:'这些选择里，你可能还没有准备好用一次回应确定整段关系。现在的沉默究竟是在等待、犹豫还是不愿继续，需要由你补充，题目不能替你决定。',
-  need:'这些选择还不足以直接说明你希望怎样被爱。可以试着回想：在那些想把问题放一放的时刻，你更需要休息、理解，还是有人陪你把难处拆小？',
-  gift:'你会注意自己当下能承担多少，不一定急着作出尚无把握的承诺。',
-  cost:'但如果没有说明何时再谈，对方可能只能猜测，甚至把留白理解成已经有了答案。',
-  self:'“我现在还没想好。不是让你一直等，我想在周末给你一个更清楚的回应。”',
-  partner:'问清对方需要的是时间、帮助还是退出讨论的空间，再决定自己能接受怎样的等待。',
-  cycle:'问题被留到以后时，对方可能继续追问。你可能觉得眼前压力更大，于是再次推迟；对方又可能因此更担心。',
-  reopen:'如果两个人能先约定一个愿意回来谈的时间，并把问题缩小到眼前一步，重新进入对话可能更容易。'
- },
- x:{
-  summary:'你会认真分辨，自己是否愿意进入对方期待的关系。',
-  behavior:'在这些情境中，你会把暂时不愿接受的关系安排说出来。你没有仅为了维持亲近，就答应自己尚不愿意承担的事。',
-  meaning:'你可能会区分“喜欢这个人”与“接受这份关系安排”。不接受某个承诺，未必等于否定全部心意；这两件事对你可能需要分别讨论。',
-  need:'这些选择可能指向一种意愿被尊重的期待。即使答案暂时不同，你也希望两个人可以把它说清楚，而不靠内疚或压力换取同意。',
-  gift:'你愿意让真实意愿进入关系，减少勉强答应之后才出现的误解。',
-  cost:'但如果只说不能接受什么，对方可能还不知道你是否愿意以另一种方式继续靠近。',
-  self:'“这份安排我现在不能答应。我愿意把原因说清楚，也听听你的选择。”',
-  partner:'认真听清拒绝的具体对象，尊重答案，同时表达自己能够接受的关系边界。',
-  cycle:'你说出不愿接受的安排后，对方可能试着说服你。你可能把说服感受为压力，语气变得更坚决，对方又可能听成全面拒绝。',
-  reopen:'如果对方先停止说服，愿意分别听清意愿与边界，你可能更愿意继续说明自己的想法；继续交往仍需要双方同意。'
- }
-};
-const voices={
- p:{name:'日历恋人',line:'没写进安排里的在乎，你不当真。',cuts:['你把心意写成下一步。时间、地点、办法，说清了才算靠近。','对方还停在委屈里，你已经把解决方案递过去了。','你很少空着手出现。别人于是忘了问：这次，谁来安排你。']},
- b:{name:'边界先行',line:'没问过的靠近，你一概不算。',cuts:['你先确认意愿，再决定公开多少、帮到哪里。','关心是真的，但你把选择权留得很死。','想靠近的时候，你也习惯先留余地。对方往往只看见距离。']},
- o:{name:'有话直说',line:'不说出口的心意，你自己也不信。',cuts:['你靠把话说开才靠近。沉默在你这里，很像不在乎。','对方需要安静时，你的回应来得更快。你以为在靠近，对方感到被催。','你愿意被听见。也不太能忍受话说到一半，人先走了。']},
- s:{name:'慢热留白',line:'被催一次，你就退一步。',cuts:['你不急着把关系定死，宁可先看一段时间。','想念如果没说出口，就会连同人一起被藏起来。','你要的是不被催赶。没约定何时回来，等待就会被听成离开。']},
- t:{name:'先试再说',line:'没试过的承诺，你懒得当真。',cuts:['你愿意先走一小步，也给自己留着改口的权利。','试行若没有下一次对质的时间，对方不知道这份关系何时才算数。','你把调整当成诚意。急着要确定的人，会把它听成退缩。']},
- r:{name:'善后专家',line:'场面乱了，你总是最后一个走。',cuts:['失误之后，你不会停在解释。你要一个补上的动作。','你总是先提出修好。久了，别人习惯让你收拾。','你需要自己的修补被看见。否则你会急着证明：我已经做得够多。']},
- u:{name:'以后再说',line:'难的那句，你习惯往后放。',cuts:['眼前的事先处理，关系里的难题被你推到以后。','你给了自己余地，却没告诉对方，以后是什么时候。','沉默在这里不是答案。不补上一句何时再谈，对方只能猜。']},
- x:{name:'不肯将就',line:'不答应，比勉强靠近诚实。',cuts:['你分得清喜欢一个人，和接受一份关系安排。','你不肯为了维持亲近，答应自己不愿意承担的事。','你把拒绝说得很清楚。却常常忘了说：那我还愿不愿意，换一种方式留下。']}
-};
-const priority=['p','o','b','s','t','r','u','x'];
-function tagRows(rows,tag){return rows.filter(r=>r.tags.includes(tag));}
-function strongest(rows){return priority.map((tag,index)=>({tag,index,rows:tagRows(rows,tag)})).sort((a,b)=>b.rows.length-a.rows.length||new Set(b.rows.map(r=>r.q.life_id)).size-new Set(a.rows.map(r=>r.q.life_id)).size||a.index-b.index)[0].tag;}
-function reference(row){return {questionId:row.q.question_id,choiceId:row.choice.choice_id,lifeId:row.q.life_id,title:row.q.title,choiceText:row.choice.text};}
-function buildReport(questions,answers,kind=16,notes={}){
- if(![16,24].includes(kind))throw new Error('Unknown report kind');
- if(!Array.isArray(questions)||![36,72].includes(questions.length)||!answers||typeof answers!=='object')return null;
- if(new Set(questions.map(q=>q.question_id)).size!==questions.length)return null;
- const lifeIds=[...new Set(questions.map(q=>q.life_id))];
- if(lifeIds.length!==6||lifeIds.some(id=>{const qs=questions.filter(q=>q.life_id===id);return qs.length!==questions.length/6||new Set(qs.map(q=>q.stage_id)).size!==6;}))return null;
- const rows=[];
- for(const q of questions){if(!Object.prototype.hasOwnProperty.call(answers,q.question_id))return null;const choice=q.choices.find(o=>o.choice_id===answers[q.question_id]);if(!choice)return null;rows.push({q,choice,tags:(behaviorTags[q.question_id]||{})[choice.choice_id]||[]});}
- const result=score(questions,answers),candidates=kind===16?result.candidates16:result.candidates24,exact=kind===16?result.type16:result.type24;
- const archetype={name:exact?exact.name:'交织同行者',mixed:!exact,candidates:candidates.map(t=>t.name)};
- const used=new Set();
- function pick(pool,count=2){const sorted=[...pool].sort((a,b)=>Number(used.has(a.q.question_id))-Number(used.has(b.q.question_id)));const selected=[],seen=new Set();for(const row of sorted){if(seen.has(row.q.life_id))continue;selected.push(row);seen.add(row.q.life_id);if(selected.length===count)break;}for(const row of sorted){if(selected.length>=count)break;if(!selected.includes(row))selected.push(row);}selected.forEach(r=>used.add(r.q.question_id));return selected;}
- function group(stages){return rows.filter(r=>stages.includes(r.q.stage_id));}
- const overall=strongest(rows),style=styles[overall];
- const noteSource=notes&&typeof notes==='object'&&!Array.isArray(notes)?notes:{};
- const sections=outline.map(([label,title],i)=>{const id=String(i+1).padStart(2,'0');return {id,label,title,paragraphs:[],items:[],evidence:[],note:Object.prototype.hasOwnProperty.call(noteSource,id)&&typeof noteSource[id]==='string'?noteSource[id].slice(0,600):''};});
- const opening=pick(tagRows(group(['S1','S2','S4']),overall).length?tagRows(group(['S1','S2','S4']),overall):group(['S1']),1)[0];
- sections[0].paragraphs=[style.summary,`在游戏的「${opening.q.title}」里，你选择了「${opening.choice.text}」这个小片段，让你的靠近方式有了具体的样子。`];sections[0].evidence=[reference(opening)];
- function preference(value,low,high,middle){return value>55?high:value<45?low:middle;}
- sections[1].items=[
-  {label:'你喜欢怎样靠近？',text:preference(result.axes.A,'你更愿意各自保留生活，再慢慢把彼此放进来。','你更喜欢分享日常，在一起做些事的过程中靠近。','你既想分享日常，也需要自己的空间，会随情境调整距离。')},
-  {label:'什么让你安心？',text:preference(result.axes.B,'没有立即得到明确回应时，你通常愿意再看一段时间。','清楚的回应和说到做到，会让你更容易安下心。','你有时需要明确回应，有时愿意先观察接下来的行动。')},
-  {label:'分歧出现时，你喜欢什么时候谈？',text:preference(result.axes.C,'你倾向先整理感受，再找合适的时间把话说清。','你倾向尽早把分歧放到桌面上，边说边寻找办法。','你会看双方的状态，有时当场谈，有时先留一点缓冲。')},
-  {label:'关于未来，你希望提前商量到什么程度？',text:preference(result.axes.D,'你愿意先相处、先体验，再根据变化调整下一步。','你更愿意提前谈谈时间、责任和共同生活的安排。','你想知道大致方向，也愿意为变化保留可以调整的部分。')}
- ];
- const actionRows=group(['S1','S2','S4']),actionTag=strongest(actionRows),actionMatches=tagRows(actionRows,actionTag),actionEvidence=pick(actionMatches,2);
- sections[2].paragraphs=[styles[actionTag].behavior];sections[2].evidence=actionEvidence.map(reference);
- const reasonRows=group(['S2','S3','S5']),reasonTag=strongest(reasonRows),reasonEvidence=pick(tagRows(reasonRows,reasonTag),2);
- sections[3].paragraphs=[styles[reasonTag].meaning];sections[3].evidence=reasonEvidence.map(reference);
- const needEvidence=pick(tagRows(rows,overall),2);sections[4].paragraphs=[style.need];sections[4].evidence=needEvidence.map(reference);
- const conflictRows=group(['S5']),conflictRow=pick(conflictRows,1)[0];
- // Interpret this concrete conflict choice; do not force the global style onto it.
- const conflictTag=['x','u','r','b','s','p','o','t'].find(tag=>conflictRow.tags.includes(tag))||overall;
- sections[5].items=[
-  {label:'触动你的时刻',text:`游戏里的「${conflictRow.q.title}」：${conflictRow.q.story}`},
-  {label:'你的第一步',text:`你选择「${conflictRow.choice.text}」`},
-  {label:'可能的互动',text:styles[conflictTag].cycle},
-  {label:'重新靠近的入口',text:styles[conflictTag].reopen}
- ];sections[5].evidence=[reference(conflictRow)];
- const giftEvidence=pick(tagRows(rows,actionTag),1),exception=pick(rows.filter(r=>!r.tags.includes(actionTag)&&r.q.life_id!==giftEvidence[0].q.life_id),1)[0];
- sections[6].paragraphs=[styles[actionTag].gift+styles[actionTag].cost];sections[6].evidence=giftEvidence.map(reference);
- if(exception){sections[6].items.push({label:'也有不同的时候',text:`而在「${exception.q.title}」里，你选择了「${exception.choice.text}」你并不只用一种方式相处；当时的处境，也值得一起放进理解里。`});sections[6].evidence.push(reference(exception));}
- else sections[6].items.push({label:'留给生活的例外',text:'这次选择比较一致。现实里有没有一次，你用了很不一样的方式？'});
- const adviceEvidence=pick(tagRows(group(['S3','S6']),overall).length?tagRows(group(['S3','S6']),overall):tagRows(rows,overall),2);
- sections[7].items=[{label:'写给你',text:style.self},{label:'写给想靠近你的人',text:style.partner},{label:'留给你的一个问题',text:'哪一段最像你？又有哪一次真实经历，让你想补上一句“但也不总是这样”？'}];sections[7].evidence=adviceEvidence.map(reference);
- const voice=voices[overall],cuts=voice.cuts.slice();
- if(exception)cuts.push(`也别装成只有一种样子。在「${exception.q.title}」里，你选了另一条路。`);
- const portrait={name:voice.name,line:voice.line,cuts,quote:opening?{title:opening.q.title,choice:opening.choice.text}:null};
- return {title:'你在亲密关系里的样子',kind,archetype,sections,scores:{...result.scores},portrait,complete:true};
+const {scoreMBTI}=require(8);
+const profiles=require(9);
+const labels=['个性特征','恋爱与婚姻的优势','恋爱与婚姻的劣势','适合怎样的恋人'];
+function buildRelationshipReport(questions,answers){
+ if(!Array.isArray(questions)||questions.length!==36||questions.some(q=>!q||typeof q!=='object')||new Set(questions.map(q=>q.life_id)).size!==6)return null;
+ const result=scoreMBTI(questions,answers);if(!result.complete||Object.values(result.axes).some(a=>a.total!==9))return null;
+ const p=profiles[result.code];
+ const fallback={name:'待辨倾向',line:'两边都能用，不必急着站队。',traits:'这次作答有维度持平，暂不归入一个固定类型。',strengths:'你在不同情境中使用了不同方式，可以逐项看看哪些做法帮助了彼此。',weaknesses:'单靠本次作答不能判断哪种方式更稳定；把具体情境说清，比硬套一种人格更有用。',partner:'愿意听你解释具体需要，并能一起协商节奏、边界与分工的人。'};
+ const profile=p||fallback;
+ const near=Object.entries(result.axes).filter(([,a])=>Math.abs(a.percentLeft-50)<12).map(([k])=>k);
+ const similar=p?(p.code[0]==='E'?'I':'E')+p.code.slice(1):null;
+ const complement=p?p.code.slice(0,2)+(p.code[2]==='T'?'F':'T')+p.code[3]:null;
+ const matching=p?`${profile.partner} 可讨论的类型示例：${similar}（${profiles[similar].name}），在信息、决策和安排偏好上较接近，需协调社交节奏；${complement}（${profiles[complement].name}），可练习兼顾理由与感受，需避免互相否定。`:profile.partner;
+ const sections=[profile.traits,profile.strengths,profile.weaknesses,matching].map((text,i)=>({title:labels[i],text}));
+ const evidence=Object.keys(result.axes).map(axis=>result.evidence.find(e=>e.axis===axis&&(!p||p.code.includes(e.pole)))||result.evidence.find(e=>e.axis===axis)).filter(Boolean);
+ return {title:'你在亲密关系里的样子',code:result.code,name:profile.name,line:profile.line,sections,axes:result.axes,evidence,near,
+  caveat:'原创MBTI框架倾向测试，非官方量表；类型文案是解读，不是命运。',
+  matchingNote:'类型示例是沟通练习，不是经研究验证的最佳配对。是否尊重边界、回应需要和兑现承诺，更值得观察。'};
 }
-module.exports={buildReport,outline};
+module.exports={buildRelationshipReport,profiles};
 
 },
 function(module,exports,require){
 'use strict';
 
-const { model, types16, types24 } = require(3);
-const { records, vectorValue } = require(9);
-const dimensions = model.dimensions.map(dimension => dimension.id);
-const axisIds = ['A', 'B', 'C', 'D'];
-const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+const axisIds = ['EI', 'SN', 'TF', 'JP'];
+const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 
-function summarize(rows) {
-  const values = {};
-  const scores = {};
-  dimensions.forEach(id => {
-    values[id] = rows.filter(row => row.choice && row.choice.personality_vector && vectorValue(row.choice.personality_vector[id]))
-      .map(row => row.choice.personality_vector[id]);
-    scores[id] = values[id].length ? mean(values[id]) * 25 : null;
-  });
-  return { scores, values, answered: rows.filter(row => row.choice).length, expected: rows.length };
+function validQuestion(question) {
+  if (!isRecord(question) || !nonempty(question.question_id) || !/^M_\S+$/.test(question.question_id)
+      || !/^L[1-6]$/.test(question.life_id) || !/^S[1-6]$/.test(question.stage_id)
+      || !nonempty(question.title) || !Array.isArray(question.choices) || question.choices.length !== 2) return false;
+  const [a, b] = question.choices;
+  if (![a, b].every(choice => isRecord(choice) && nonempty(choice.text) && isRecord(choice.mbti))) return false;
+  if (new Set([a.choice_id, b.choice_id]).size !== 2
+      || ![a, b].every(choice => choice.choice_id === 'A' || choice.choice_id === 'B')) return false;
+  const axis = a.mbti.axis;
+  return axisIds.includes(axis) && b.mbti.axis === axis
+    && [a, b].every(choice => typeof choice.mbti.pole === 'string' && choice.mbti.pole.length === 1 && axis.includes(choice.mbti.pole))
+    && a.mbti.pole !== b.mbti.pole;
 }
 
-function axesFor(scores) {
-  return {
-    A: scores.closeness === null || scores.autonomy === null ? null : (scores.closeness + 100 - scores.autonomy) / 2,
-    B: scores.reassurance,
-    C: scores.communication,
-    D: scores.commitment === null || scores.flexibility === null ? null : (scores.commitment + 100 - scores.flexibility) / 2
-  };
-}
-
-function nearBest(groups, scores) {
-  const entries = Object.keys(groups).map(name => ({ name, score: mean(groups[name].map(id => scores[id])) }));
-  const best = Math.max(...entries.map(entry => entry.score));
-  return entries.filter(entry => best - entry.score <= model.prototype.type24_tie_margin);
-}
-
-function score(questions, answers) {
-  const rows = records(questions, answers);
-  const summary = summarize(rows);
-  const { scores, values, answered, expected } = summary;
-  const coverage = expected ? answered / expected : 0;
-  // One response is not repeated evidence, even for a one-item caller-supplied form.
-  const insufficient = !expected || dimensions.some(id => values[id].length < 2 || values[id].length / expected < 0.6);
-  const consistency = dimensions.map(id => {
-    const observations = values[id];
-    if (observations.length < 2) return 0;
-    const average = mean(observations);
-    const variance = mean(observations.map(value => (value - average) ** 2));
-    return Math.max(0, 1 - Math.sqrt(variance) / 2);
-  });
-  // Descriptive prototype index, never a probability of correctness or clinical reliability.
-  const confidence = coverage * mean(consistency);
-  const axes = axesFor(scores);
-  const mixed = axisIds.some(id => axes[id] !== null && Math.abs(axes[id] - 50) <= 5);
-  const candidates16 = insufficient ? [] : types16.filter(type => axisIds.every(id => {
-    if (Math.abs(axes[id] - 50) <= 5) return true;
-    return type.axes[id] === (axes[id] > 55 ? 1 : 0);
-  })).map(type => ({ ...type, axes: { ...type.axes } }));
-  let candidates24 = [];
-  if (!insufficient) {
-    const bases = nearBest(model['24_base_scores'], scores);
-    const modifiers = nearBest(model['24_modifiers'], scores);
-    candidates24 = types24.filter(type => bases.some(base => base.name === type.base_style) && modifiers.some(modifier => modifier.name === type.modifier))
-      .map(type => ({ ...type,
-        base_score: bases.find(base => base.name === type.base_style).score,
-        modifier_score: modifiers.find(modifier => modifier.name === type.modifier).score
-      }));
+/**
+ * Pure snapshot scoring: answers is { [question_id]: 'A' | 'B' }.
+ * Missing, inherited, foreign-ID and invalid answers never count. A malformed
+ * bank (including duplicate IDs) cannot yield a code; duplicate IDs contribute
+ * no evidence, avoiding an arbitrary first/last duplicate winning.
+ * All supplied questions must be valid and answered, with all four axes covered.
+ * percentLeft is 0..100; margin is the absolute percentage-point lead (0..100).
+ * Both are null with no valid answers on that axis. A measured tie is X, never
+ * a default pole. complete describes coverage, so a complete result may have X.
+ * The caller selects a complete mode's bank; this function does not invent
+ * missing questions or infer a 72-item bank from the 36-item bank.
+ */
+function scoreMBTI(questions, answers) {
+  const bank = Array.isArray(questions) ? questions : [];
+  const axes = Object.fromEntries(axisIds.map(axis => [axis, {
+    left: axis[0], right: axis[1], leftCount: 0, rightCount: 0,
+    total: 0, percentLeft: null, margin: null
+  }]));
+  const evidence = [];
+  const frequencies = new Map();
+  for (const question of bank) {
+    if (isRecord(question) && typeof question.question_id === 'string') {
+      frequencies.set(question.question_id, (frequencies.get(question.question_id) || 0) + 1);
+    }
   }
-  const evidence = model.dimensions.map(dimension => {
-    const eligible = rows.filter(row => row.choice && row.choice.personality_vector && vectorValue(row.choice.personality_vector[dimension.id]));
-    // Prefer observations characteristic of the actual mean, with different life contexts.
-    eligible.sort((a, b) => Math.abs(a.choice.personality_vector[dimension.id] * 25 - scores[dimension.id]) - Math.abs(b.choice.personality_vector[dimension.id] * 25 - scores[dimension.id]));
-    const examples = [];
-    const seenLives = new Set();
-    for (const row of eligible) {
-      if (seenLives.has(row.question.life_id)) continue;
-      seenLives.add(row.question.life_id);
-      examples.push({ title: row.question.title || row.question.question_id, text: row.choice.text || '' });
-      if (examples.length === 3) break;
+  let validBank = bank.length > 0;
+  const validAnswers = isRecord(answers);
+  for (const question of bank) {
+    if (!validQuestion(question) || frequencies.get(question.question_id) !== 1) {
+      validBank = false;
+      continue;
     }
-    // A single-life run can still cite several distinct choices.
-    if (seenLives.size === 1) {
-      examples.length = 0;
-      eligible.slice(0, 3).forEach(row => examples.push({ title: row.question.title || row.question.question_id, text: row.choice.text || '' }));
-    }
-    return { dimension: dimension.id, name: dimension.name, score: scores[dimension.id], examples };
-  });
-  const lifeIds = [...new Set(rows.map(row => row.question.life_id))];
-  const byLife = lifeIds.map(life_id => {
-    const local = summarize(rows.filter(row => row.question.life_id === life_id));
-    return { life_id, scores: local.scores, answered: local.answered, expected: local.expected };
-  });
+    if (!validAnswers || !own(answers, question.question_id)) continue;
+    const choiceId = answers[question.question_id];
+    if (typeof choiceId !== 'string') continue;
+    const choice = question.choices.find(candidate => candidate.choice_id === choiceId);
+    if (!choice) continue;
+    const { axis, pole } = choice.mbti;
+    const counts = axes[axis];
+    counts[pole === counts.left ? 'leftCount' : 'rightCount']++;
+    counts.total++;
+    evidence.push({
+      questionId: question.question_id, choiceId, lifeId: question.life_id,
+      title: question.title, choiceText: choice.text, axis, pole
+    });
+  }
+  const tiedAxes = [];
+  for (const axis of axisIds) {
+    const counts = axes[axis];
+    if (!counts.total) continue;
+    counts.percentLeft = counts.leftCount / counts.total * 100;
+    counts.margin = Math.abs(counts.leftCount - counts.rightCount) / counts.total * 100;
+    if (counts.leftCount === counts.rightCount) tiedAxes.push(axis);
+  }
+  const complete = validBank && evidence.length === bank.length && axisIds.every(axis => axes[axis].total > 0);
+  const code = complete ? axisIds.map(axis => {
+    const counts = axes[axis];
+    return counts.leftCount === counts.rightCount ? 'X' : counts.leftCount > counts.rightCount ? counts.left : counts.right;
+  }).join('') : null;
+  return { complete, code, tiedAxes, axes, evidence };
+}
+
+module.exports = { scoreMBTI };
+
+},
+function(module,exports,require){
+'use strict';
+// Original editorial portraits, not empirically validated predictions for a type.
+const rows=[
+['ISTJ','稳稳队长','承诺从不缺席，情话经常请假。','你重视具体事实与稳定节奏，习惯先想清楚，再把责任接过来。','恋爱里赴约守时、记得约定；婚姻里愿意分担账单、家务和长期安排。','你可能把“我都做到了”当作回应感受的终点。生活一变，伴侣容易感觉自己在接受流程审核。','能说清需求、认可实际付出，也敢提醒你留出变通空间的人。'],
+['ISFJ','暖心管家','你把别人照顾好了，却把自己藏起来了。','你留意细节与熟悉的相处方式，愿意默默接住身边人的需要。','恋爱里记得对方的小习惯；婚姻里能把日常照料做得细致而持续。','你可能答应得太快、拒绝得太晚。付出若一直不说条件，失望就容易攒成一本隐形账。','会主动分担、认真听你说“不”，不把体贴当默认服务的人。'],
+['INFJ','读心导演','你写了两个人的剧本，却忘了给对方看。','你偏好深入而有方向的连接，常从一件小事里寻找关系的整体意义。','恋爱里愿意理解动机与愿望；婚姻里善于围绕共同价值讨论长远方向。','你可能把自己的推测当成对方的心声。理想落空时，容易失望得很深，却说得很少。','愿意谈价值观，也愿意直接核对事实、纠正彼此猜测的人。'],
+['INTJ','脑内军师','未来规划到十年，今晚的拥抱却漏了。','你喜欢独立思考、识别模式，再把关系放进有逻辑的长期安排。','恋爱里愿意认真解决难题；婚姻里能提前讨论风险、资源与共同目标。','你可能一听到委屈就开始优化方案。对方要的是先被理解，却收到了一份改进建议。','尊重独处、能清楚交流，也会直说“先抱抱我，再讨论办法”的人。'],
+['ISTP','冷面巧匠','东西坏了你会修，气氛坏了你先躲。','你偏好亲手观察与尝试，习惯保留独立空间，临场寻找可行办法。','恋爱里用实际行动帮忙；婚姻遇到突发状况时，往往能先把眼前问题处理好。','你可能觉得少说几句就能避免争执。没有约定回来的时间，安静就会被伴侣听成撤退。','能尊重空间，也能与你约定暂停时限和责任分工的人。'],
+['ISFP','温柔野猫','不想委屈别人，最后总是自己离场。','你重视亲身感受与个人价值，喜欢自然、不被安排得太满的靠近。','恋爱里能把当下过得有温度；婚姻里愿意尊重伴侣的独特喜好和生活体验。','你可能以为不争就是体谅。难受若始终没有名字，对方很难知道该改哪里。','愿意耐心听具体感受，不用催促或控制换取确定感的人。'],
+['INFP','浪漫编剧','爱还没开始，结局已经在脑内放映。','你重视内在价值与可能性，渴望一段能容纳真实自己的关系。','恋爱里愿意认真理解对方的独特之处；婚姻里能保护两个人的理想和意义感。','你可能爱上尚未发生的潜力，却忽略已经发生的失约。反复体谅不等于问题正在解决。','既尊重理想，又能一起核对行动、商量金钱和家务的人。'],
+['INTP','逻辑猫','道理讲赢了，牵着的手却松了。','你喜欢追问原因、保留探索空间，常先在脑中把复杂事情拆开。','恋爱里能带来新视角；婚姻里愿意重新讨论陈旧规则，不轻易照搬别人的过法。','你可能把情绪也当成一道待反驳的论题。逻辑说得通，不代表对方已经被接住。','喜欢讨论，也能明确表达情感需求、一起落实小约定的人。'],
+['ESTP','行动派','心动马上出发，收尾却想交给明天。','你喜欢在互动与实际体验里寻找机会，偏好边行动边调整。','恋爱里敢主动、会创造共同经历；婚姻遇到变化时，能迅速动员资源找办法。','你可能为了眼前痛快，跳过对风险的共同商量。刺激能点火，日常兑现才能续航。','乐于一起体验，也能与你约好预算、边界和善后责任的人。'],
+['ESFP','快乐搭子','气氛你最会救，难题却不能一直绕。','你容易被现场的人和体验带动，重视当下真实的感受与互动。','恋爱里让相处有活力；婚姻里能主动创造共同的休闲、庆祝与陪伴。','你可能为了不扫兴，把不满和预算问题都留到以后。热闹过去，没谈的账还在那里。','愿意一起享受生活，也肯在安静时把难题认真谈完的人。'],
+['ENFP','心动烟花','开场全是惊喜，续集需要你按时更新。','你喜欢与人碰撞新的可能，投入时看见的是对方尚未展开的故事。','恋爱里善于表达欣赏、邀请探索；婚姻里能为重复的日常带来变化与鼓励。','你可能把强烈的新鲜感误当成持续投入。想法很多时，伴侣更需要知道哪一个约定算数。','欣赏热情，同时愿意与你明确优先级、把承诺落实到日常的人。'],
+['ENTP','点子精','你想让关系有趣，对方却像天天答辩。','你喜欢通过交流试探新想法，倾向挑战惯例、为决定保留选项。','恋爱里带来好奇和机智；婚姻里能帮两个人跳出僵化分工，寻找新解法。','你可能为了验证观点而不断反问。对方表达脆弱时，未必想陪你打一场漂亮的辩论。','愿意讨论差异，也能与你约定何时探索、何时先安慰的人。'],
+['ESTJ','生活总管','日子管得井井有条，对方却不想当下属。','你重视外部协作、清楚标准与可执行计划，习惯把模糊事项落实。','恋爱里敢推进共同安排；婚姻里能组织资源、划分责任，减少事情悬而未决。','你可能把自己的效率标准当成两人的默认答案。分工如果只有派单，没有协商，就容易变成管教。','重视兑现，也愿意直说不同意、与你共同制定规则的人。'],
+['ESFJ','人间暖炉','你怕谁都不开心，偏偏忘了问自己。','你重视交流、具体照顾与稳定连接，常主动维系两个人及周围人的关系。','恋爱里回应积极、关心可见；婚姻里愿意协调日常与家庭支持，让彼此有人照应。','你可能把对方的短暂冷淡理解成对自己的否定。为了维持和气，容易让外界期待挤进两人边界。','能稳定回应、主动感谢，也尊重你独立意愿与家庭边界的人。'],
+['ENFJ','恋爱教练','你想陪对方成长，对方只想先被允许普通。','你喜欢通过交流理解人的潜力，倾向把关系带向有意义的共同方向。','恋爱里愿意鼓励与倾听；婚姻里能主动讨论共同目标，协调双方的需要。','你可能把帮助做成持续指导。伴侣不是一个成长项目；未经邀请的建议，也会让人喘不过气。','愿意表达感受、讨论未来，也会提醒你先征求帮助意愿的人。'],
+['ENTJ','掌舵人','目标是共同幸福，方向盘却总在你手里。','你习惯向外组织行动、关注整体方向，并用明确标准推进决定。','恋爱里敢表态、肯投入资源；婚姻里能面对长期难题，带着两人寻找可执行路径。','你可能把“我是在为我们好”当成越过商量的理由。决定再正确，少了同意也会伤关系。','愿意共同承担目标，同时有自己的主张、敢与你平等协商的人。']
+];
+module.exports=Object.fromEntries(rows.map(([code,name,line,traits,strengths,weaknesses,partner])=>[code,{code,name,line,traits,strengths,weaknesses,partner}]));
+
+},
+function(module,exports,require){
+'use strict';
+
+// 原创情境偏好题，仅提供36题模式（replicate=1），并非标准化心理测验。
+// EI：从外界互动/独处内省中恢复能量，不代表爱不爱或社交能力。
+// SN：先关注具体信息/模式与可能性，不是现实与理想的道德排序。
+// TF：判断先着重一致原则/个人处境与价值，不代表有没有情感。
+// JP：偏好提前确定/保留调整空间，不代表是否负责；两端都履行承诺。
+// 每行两个选项按轴的左、右极书写，再按该轴出现次数交替排列A/B。
+const stages = ['初遇与相识', '暧昧与追求', '确定关系', '日常相处', '冲突与矛盾', '重大抉择'];
+const rows = [
+  // L1 都市奋斗者
+  ['EI', '下班后的第二场',
+    '忙碌的一周结束，你与刚认识、颇有好感的人吃完晚饭。彼此都还想继续了解，第二天也没有早起安排。',
+    '怎样结束今晚，更能让你恢复精神？',
+    '再一起逛逛夜市，边看边聊；与人互动会让我重新有活力。',
+    '约好下次见面，各自回家放松；独处消化今晚的交流会让我恢复精神。'],
+  ['SN', '那句喜欢城市的话',
+    '约会时，对方说喜欢这座城市，给你看了几张街角照片。你想更了解对方眼中的生活。',
+    '你更自然地先追问什么？',
+    '照片在哪条街拍的、当天遇到了什么；从具体经历认识对方。',
+    '这些街角有什么共同意味、让人想到怎样的生活；从关联读懂对方。'],
+  ['TF', '第一份共同约定',
+    '准备正式交往时，你们讨论：临时加班后，怎样补上被取消的约会？双方都愿意补偿，也都需要被尊重。',
+    '商量办法时，你会先看重什么？',
+    '确定双方都适用的补约原则，让相似情况有一致的处理依据。',
+    '了解这次约会对各自的意义，让补约方式回应具体的在意之处。'],
+  ['JP', '同居后的周末',
+    '你们刚开始同居。这个周末要采购和打扫，也想留半天约会；两人都能完成家务，店铺无需预约。',
+    '哪种安排让你更自在？',
+    '周五排好家务和约会时段，知道事情有着落后就能安心享受。',
+    '约定周末内完成家务，具体次序当天再定，随状态调整也能享受。'],
+  ['EI', '说开之后的安静',
+    '一次失约让你们争执，随后已经把误会说开，也约好了补救办法。对方尊重你接下来恢复状态的方式。',
+    '你更想怎样恢复精力？',
+    '一起散步聊些轻松见闻，让往来互动帮我慢慢松下来。',
+    '先独自听会儿音乐或走走，让安静的空间帮我慢慢松下来。'],
+  ['SN', '搬家的第一轮讨论',
+    '婚后，两座城市都给了你们工作机会，收入与家庭支持大致相当。你们决定一起研究去哪里生活。',
+    '你更愿意先整理哪类信息？',
+    '两地的通勤、住房和日常设施，用可观察的生活细节建立认识。',
+    '两地生活可能怎样发展、与你们过去选择有什么联系，先形成整体图景。'],
+  // L2 首富家庭
+  ['TF', '谁来挑选作品',
+    '在家族支持的设计展上，你认识了一位心动的设计师。聊起入选作品时，你们发现有两种都说得通的评选办法。',
+    '你更认同先从哪一点出发？',
+    '先明确对每位参展者一致的评选标准，使选择过程可以解释。',
+    '先理解每位参展者的创作处境与表达诉求，使选择回应人的价值。'],
+  ['JP', '不必赶时间的约会',
+    '你们想用一个下午参观开放式设计街区。无需预订，也没有家族活动插进来，双方已经确定了见面和返程时间。',
+    '中间这段时间，你偏好怎样度过？',
+    '提前选好展馆和路线，有了清楚的安排就能专心相处。',
+    '先见面再边走边选展馆，给临场发现留出调整路线的空间。'],
+  ['EI', '公开关系之后',
+    '你们决定交往，并顺利向家人介绍了彼此。当天的见面令人高兴，对方问你晚上的空闲时间想怎么用。',
+    '哪种方式更能为你补充能量？',
+    '和几位熟悉的朋友继续聊聊近况，在轻松互动中充电。',
+    '留一段不被打扰的个人时间，在安静回味中充电。'],
+  ['SN', '一起看家的草图',
+    '伴侣为你们的新居画了两张草图，功能和预算都可行。你想表达自己对这个家的理解。',
+    '你更容易先注意到什么？',
+    '窗边光线、家具尺度和行走动线，借这些具体细节想象居住感受。',
+    '空间传递的主题、房间之间的联系，以及它可能承载的生活方式。'],
+  ['TF', '家宴座位的分歧',
+    '筹备家宴时，你和伴侣对座次安排意见不同。来宾都能接受调整，你们希望找到彼此认可的理由。',
+    '比较方案时，你首先会依据什么？',
+    '用同一套关系远近和交流需求标准比较，让安排前后一致。',
+    '理解每个人在这场相聚中的期待，让安排照顾到各自珍惜的连接。'],
+  ['JP', '婚礼筹备的节奏',
+    '你们决定自己筹备小型婚礼。场地和必要手续已经确定，剩余布置都能在预算和期限内完成。',
+    '你偏好怎样推进剩下的事项？',
+    '尽早定下布置与流程，逐项完成清单，腾出心思迎接婚礼。',
+    '保留几个可行方案，到各自截止日前再定，容纳过程中出现的新想法。'],
+  // L3 故乡守望者
+  ['EI', '老街活动散场后',
+    '你在故乡的读书活动认识了一位返乡教师，聊得很投机。散场后仍有一小时空闲，对方也愿意改天继续聊。',
+    '此时怎样做更能恢复精神？',
+    '留下来和对方及熟悉的邻居聊聊，轻松交谈会让我更有精神。',
+    '先独自沿河走一会儿，安静整理见闻会让我更有精神。'],
+  ['SN', '河边的童年故事',
+    '散步约会时，对方讲起小时候在老街过节的经历。你被故事吸引，想听得更深入。',
+    '哪种追问更接近你的习惯？',
+    '当时有哪些人、做了什么、记得哪些味道，让场景变得具体。',
+    '这段经历如何影响现在、和其他记忆有什么联系，寻找贯穿的意义。'],
+  ['TF', '向亲友介绍彼此',
+    '确定关系后，你们商量怎样回应亲友的关心。有的人喜欢详细聊，有的人一句问候就好，双方都同意保留隐私。',
+    '制定回应方式时，你会先考虑什么？',
+    '先划出对双方亲友都适用的信息边界，保证处理方式一致。',
+    '先理解各段关系中关心的缘由，再决定怎样回应才贴合彼此感受。'],
+  ['JP', '小店休息日',
+    '婚后，你们帮父母的小店每周留出一天休息。那天没有待办任务，两人都想安排自己的相处时间。',
+    '你更喜欢哪种方式？',
+    '提前商定那天去哪、做什么，有共同期待会让我放松。',
+    '先留出整天，到了当天再一起决定，选择余地会让我放松。'],
+  ['EI', '家庭会议之后',
+    '关于留乡还是外出的家庭讨论已经结束，大家约好下周再决定。你和伴侣没有未解决的争执，只是有些累。',
+    '你通常更想靠什么恢复能量？',
+    '找熟悉的人一起吃点东西、聊聊日常，在交流中换换状态。',
+    '先留一段独处时间读书或发呆，在安静中换换状态。'],
+  ['SN', '两个地方的生活',
+    '你们收到外地工作机会，也可以继续留在故乡；基本经济条件都可接受。你们准备共同判断未来的生活。',
+    '开始讨论时，你更想先了解什么？',
+    '两边普通工作日会怎么过，具体接触的人、工作和生活设施有哪些。',
+    '两边分别可能打开哪些人生方向，以及这些方向如何连接你们的愿望。'],
+  // L4 自由职业
+  ['TF', '旅途中的合拍',
+    '你在共享工作空间认识了一位摄影师。聊到合作拍摄的署名问题时，你们都认为每个人的贡献值得尊重。',
+    '哪一种判断起点更贴近你？',
+    '按明确且一致的贡献标准讨论署名，让每个人知道依据。',
+    '先听每个人对作品的投入和署名的意义，让安排回应具体的人。'],
+  ['JP', '下一次见面的路线',
+    '你们开始互有好感，约好在同一座城市停留两天。住宿已落实，想去的地方都不需要预订。',
+    '你更期待怎样的约会节奏？',
+    '提前把两天的主要路线定下来，按约好的节奏慢慢体验。',
+    '带着几个候选地点出发，按天气和兴致随时调整路线。'],
+  ['EI', '一起旅行的空档',
+    '你们确定了关系，第一次一起旅行也很愉快。午后各有两小时自由时间，晚餐仍会碰面。',
+    '怎样利用空档最能让你充电？',
+    '参加住处的小型交流活动，在与人分享见闻中获得活力。',
+    '独自在房间写写旅途笔记，在整理自己的体验中获得活力。'],
+  ['SN', '挑选长期落脚点',
+    '你们尝试在一座城市共同生活半年。看过几个预算相近的社区后，伴侣问你的第一印象。',
+    '你更自然地从什么说起？',
+    '走过的街道、买菜的距离和住处的采光，以亲眼看到的细节描述。',
+    '社区的整体气质、各处的联系和可能形成的生活节奏，以整体图景描述。'],
+  ['TF', '共享工作角',
+    '婚后，你们都在家工作，对共用工作角的分配产生分歧。安静时段有限，两人的工作都同样重要。',
+    '你会先从哪里寻找解决依据？',
+    '比较使用时长和任务限制，建立双方都能使用的分配规则。',
+    '了解这段空间对彼此工作的特殊意义，围绕各自最在意的需要分配。'],
+  ['JP', '半年旅居的准备',
+    '你们决定一起旅居半年。证件、收入和必要保障已安排好，后续落脚地都有可负担的选择。',
+    '你对行程更偏好什么？',
+    '现在就确定主要落脚地和停留时长，带着清楚的整体安排出发。',
+    '先定第一站，后续在预留的时间窗口里决定，跟随体验调整行程。'],
+  // L5 创业冒险家
+  ['EI', '路演后的晚餐',
+    '路演后，你和一位聊得来的金融从业者互留了联系方式。今晚没有工作任务，也无需继续经营人脉。',
+    '哪种安排更有助于你恢复精力？',
+    '邀约熟悉的人一起吃饭，在轻松谈话和互动中恢复活力。',
+    '自己吃点喜欢的东西，在不必持续交流的时间里恢复活力。'],
+  ['SN', '初创日记',
+    '约会时，对方好奇你为什么创业。你决定从自己的创业日记中选一段分享。',
+    '哪种讲法更符合你的习惯？',
+    '讲第一次接到订单的具体经过，从当时的人、事和细节说起。',
+    '讲几次经历背后逐渐浮现的想法，从共同线索和未来可能说起。'],
+  ['TF', '伴侣与合伙人的边界',
+    '确定关系时，你们讨论是否接受伴侣为公司提供业余帮助。双方都重视平等，也同意劳动需要被认真对待。',
+    '讨论合作条件，你更愿意先依据什么？',
+    '先参照同类合作的职责和回报标准，确保条件有一致的依据。',
+    '先理解对方参与的个人动机和关系期待，确保条件回应各自看重的东西。'],
+  ['JP', '难得完整的一天',
+    '项目告一段落，你们有一整天可以约会。工作已经交接，所有想做的活动都能当天决定。',
+    '你更喜欢怎样迎接这一天？',
+    '提前定好主要活动和时间，安排清楚后就能专心享受。',
+    '只约定一起度过这一天，具体活动随当天状态选择。'],
+  ['EI', '分歧解决后的夜晚',
+    '你和伴侣对创业投入的分歧已经谈妥，双方都认可新的边界。接下来不需要再讨论工作，可以自行休息。',
+    '哪种休息更容易让你恢复精神？',
+    '和熟悉的人聊点无关工作的趣事，通过轻松交流恢复精神。',
+    '留一段自己的时间看书或散步，通过安静内省恢复精神。'],
+  ['SN', '婚后的下一步',
+    '婚后，你们要决定是否在创业园附近定居。已有几个可行方案，伴侣希望听听你会怎样开始比较。',
+    '你更自然地先做什么？',
+    '走访住处并核对日常开销、通勤和配套，从明确事实建立比较。',
+    '梳理各方案可能带来的生活走向及相互联系，从整体可能性建立比较。'],
+  // L6 资源约束与自我价值
+  ['TF', '社区活动里认识的人',
+    '你在社区活动认识了一位有好感的同事。你们聊起如何分配数量有限的活动材料，两人都希望参与者被公平对待。',
+    '你更倾向先从什么出发？',
+    '先设计对每个人一致且说得清的分配规则，再据此安排。',
+    '先了解参与者各自的用途与珍惜之处，再据此安排。'],
+  ['JP', '不花钱的约会',
+    '你们找到几个免费的公园和展览，周末都开放，也不用预约。交通费用相同，双方都愿意一起去。',
+    '哪种约会方式更合你心意？',
+    '提前选定地点和路线，让这次见面有明确的安排。',
+    '保留几个选择，见面后按天气和兴致决定去哪。'],
+  ['EI', '忙碌后的相聚方式',
+    '你们刚确认关系，度过了各自忙碌的一周。对方理解你需要补充精力，也愿意配合安排这次见面。',
+    '你更想先怎样恢复状态？',
+    '见面后一起逛逛、聊聊日常，互动本身会给我补充能量。',
+    '见面前留一段独处时间，先安静恢复能量，再投入相处。'],
+  ['SN', '布置租来的家',
+    '婚后，你们在预算内布置租来的小家。伴侣拿来几张参考图，请你聊聊最先注意到的东西。',
+    '你会更自然地从哪里说起？',
+    '收纳尺寸、桌面材质和灯光位置，先把可见细节说清楚。',
+    '各张图的共同风格、空间的联系和变化可能，先说整体构想。'],
+  ['TF', '家务分工再商量',
+    '最近工作时间变化，你和伴侣都觉得原来的家务分工需要调整。两人都愿意承担家务，也都愿意听取理由。',
+    '你会优先用什么来比较新方案？',
+    '比较任务耗时和可用时间，用双方都认可的标准安排分担。',
+    '了解哪些家务对各自更费心、哪些最受重视，按人的实际感受安排分担。'],
+  ['JP', '为搬家留出余地',
+    '你们决定搬到通勤更方便的住处。租金、搬运和照护事项已落实，还有一个月可以整理物品。',
+    '你偏好哪种准备方式？',
+    '尽早列好整理顺序并定下每周进度，按计划逐步完成。',
+    '定好必须完成的日期，期间随生活情况调整整理顺序和节奏。']
+];
+
+// 每轴9题意味着A端左右只能为5:4；两轴从左开始、两轴从右开始，整体18:18。
+const occurrences = { EI: 0, SN: 0, TF: 0, JP: 0 };
+const startsRight = { EI: false, SN: true, TF: false, JP: true };
+const questions = rows.map(([axis, title, story, prompt, leftText, rightText], index) => {
+  const lifeId = `L${Math.floor(index / 6) + 1}`;
+  const stageIndex = index % 6;
+  const stageId = `S${stageIndex + 1}`;
+  const reverse = (occurrences[axis]++ % 2 === 1) !== startsRight[axis];
+  const options = [{ text: leftText, pole: axis[0] }, { text: rightText, pole: axis[1] }];
+  if (reverse) options.reverse();
   return {
-    answered, expected, coverage, confidence, scores, insufficient, axes, mixed,
-    type16: candidates16.length === 1 ? candidates16[0] : null, candidates16,
-    type24: candidates24.length === 1 ? candidates24[0] : null, candidates24,
-    evidence, byLife
+    question_id: `M_${lifeId}_${stageId}_Q1`, life_id: lifeId, stage_id: stageId,
+    stage_name: stages[stageIndex], title, story, prompt, replicate: 1,
+    choices: options.map((option, i) => ({
+      choice_id: i === 0 ? 'A' : 'B', text: option.text, mbti: { axis, pole: option.pole }
+    }))
   };
-}
-
-module.exports = { score };
-
-},
-function(module,exports,require){
-'use strict';
-
-const own = (object, key) => object != null && Object.prototype.hasOwnProperty.call(object, key);
-const finite = value => typeof value === 'number' && Number.isFinite(value);
-const vectorValue = value => finite(value) && value >= 0 && value <= 4;
-const clamp = value => Math.max(0, Math.min(100, value));
-
-function uniqueQuestions(questions) {
-  const seen = new Set();
-  return (Array.isArray(questions) ? questions : []).filter(question => {
-    if (!question || typeof question.question_id !== 'string' || !question.question_id || seen.has(question.question_id)) return false;
-    seen.add(question.question_id);
-    return true;
-  });
-}
-
-function chosen(question, answers) {
-  if (!own(answers, question.question_id)) return null;
-  const id = answers[question.question_id];
-  if (typeof id !== 'string') return null;
-  return (Array.isArray(question.choices) ? question.choices : []).find(choice => choice && choice.choice_id === id) || null;
-}
-
-function records(questions, answers) {
-  return uniqueQuestions(questions).map(question => ({ question, choice: chosen(question, answers) }));
-}
-
-function position(question) {
-  const stage = Number(String(question.stage_id || '').replace(/^S/, ''));
-  return (Number.isFinite(stage) ? stage : 0) * 10 + (Number(question.replicate) || 0);
-}
-
-module.exports = { own, finite, vectorValue, clamp, uniqueQuestions, chosen, records, position };
-
-},
-function(module,exports,require){
-'use strict';
-
-// Explicit editorial coding of the ACTION in each choice, independent of vectors
-// and of the choice letter. o=express/listen, b=consent/boundary, p=concrete plan,
-// r=repair, t=trial/review, s=space, u=unresolved issue, x=decline a relationship.
-const rows = {
-  L1_S1_Q1: 'o p u o,s', L1_S1_Q2: 'p p,r o u',
-  L1_S2_Q1: 'o s u o', L1_S2_Q2: 'o,p u p r,s',
-  L1_S3_Q1: 'o,p t s,u b,p', L1_S3_Q2: 'b,p b o b,p',
-  L1_S4_Q1: 'p p,r b r', L1_S4_Q2: 'o,p o s p',
-  L1_S5_Q1: 'o,r,p o,r s r,p', L1_S5_Q2: 'o,b o b,p s,b',
-  L1_S6_Q1: 'p p s,u p,t', L1_S6_Q2: 'p p,t u p,t',
-  L2_S1_Q1: 'o o o s', L2_S1_Q2: 'o,b b o o',
-  L2_S2_Q1: 'o o,r b o', L2_S2_Q2: 'o,b b b,p b,s',
-  L2_S3_Q1: 'b,p o s b,p', L2_S3_Q2: 'b,p b,s o b',
-  L2_S4_Q1: 'o,r r u b,p', L2_S4_Q2: 'b,p p b s,t',
-  L2_S5_Q1: 'o,r p u o,r', L2_S5_Q2: 'b,r r b o,r',
-  L2_S6_Q1: 'p,t b,p s p,t', L2_S6_Q2: 'b,p p u b,p',
-  L3_S1_Q1: 'o s o o', L3_S1_Q2: 'o b b o',
-  L3_S2_Q1: 'o b o,b p', L3_S2_Q2: 'b b o b,p',
-  L3_S3_Q1: 'o,p b,p s,u o,b', L3_S3_Q2: 'b,p b o b',
-  L3_S4_Q1: 'p b,p b b,p', L3_S4_Q2: 'o b s b',
-  L3_S5_Q1: 'b,p o,b o p', L3_S5_Q2: 'o,p b b b,p',
-  L3_S6_Q1: 'p o,p s,u t,p', L3_S6_Q2: 'b,p p p b,p',
-  L4_S1_Q1: 'o s o o,b', L4_S1_Q2: 'o o b s,b',
-  L4_S2_Q1: 'o,p b o s', L4_S2_Q2: 'o b,s b b,s',
-  L4_S3_Q1: 'b,p b,p s,u x,b', L4_S3_Q2: 'p,t p s b,p',
-  L4_S4_Q1: 'p,t p,t s,t b,s', L4_S4_Q2: 'o,p s p b',
-  L4_S5_Q1: 'o,b b,s o b,s', L4_S5_Q2: 'b,o o o,b b,s',
-  L4_S6_Q1: 'p,t p,t p b,s', L4_S6_Q2: 'b,p t b,o o',
-  L5_S1_Q1: 'o o s b', L5_S1_Q2: 'o o s o',
-  L5_S2_Q1: 'o o p o', L5_S2_Q2: 'o p s,u b,o',
-  L5_S3_Q1: 'o,p b,o s,u b,p', L5_S3_Q2: 'p p b,s p',
-  L5_S4_Q1: 'o,p p p b', L5_S4_Q2: 'o,p o p t,p',
-  L5_S5_Q1: 'r,p o,r s b,r', L5_S5_Q2: 'b,p p u p',
-  L5_S6_Q1: 'p p s,u p', L5_S6_Q2: 'b,p s,u u b,p',
-  L6_S1_Q1: 'b o,b s o', L6_S1_Q2: 'o b s b,o',
-  L6_S2_Q1: 'p o,p o o,b', L6_S2_Q2: 'o p o o',
-  L6_S3_Q1: 'o,p t,p x b,o', L6_S3_Q2: 'o p b b,p',
-  L6_S4_Q1: 'o,p p p b,p', L6_S4_Q2: 'p p,t b o,p',
-  L6_S5_Q1: 'o,p o u o,p', L6_S5_Q2: 'b,p b b b,p',
-  L6_S6_Q1: 'p p p t,p', L6_S6_Q2: 'p p t,p b,p'
-};
-
-const behaviors = {};
-Object.keys(rows).forEach(id => {
-  behaviors[id] = {};
-  rows[id].split(' ').forEach((tags, index) => { behaviors[id]['ABCD'[index]] = tags.split(','); });
 });
-module.exports = behaviors;
+
+module.exports = { questions };
 
 }]);

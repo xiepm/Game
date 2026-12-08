@@ -7,7 +7,7 @@
     "build": "node scripts/build.cjs",
     "start": "node scripts/serve.cjs",
     "test": "node --test test/*.test.cjs",
-    "verify": "node scripts/verify.cjs",
+    "verify": "node scripts/verify-mbti.cjs",
     "preview:wechat": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/wechat-preview.ps1"
   }
 }

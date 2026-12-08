@@ -14,9 +14,10 @@ module.exports = function createPlatform() {
       img.onerror = () => done(null);
       img.src = src;
     },
-    load() { try { return api.getStorageSync('parallel-life-v1') || null; } catch (_) { return { invalid: true }; } },
-    save(value) { try { api.setStorageSync('parallel-life-v1', value); return true; } catch (_) { return false; } },
-    clear() { try { api.removeStorageSync('parallel-life-v1'); return true; } catch (_) { return false; } },
+    loadLegacy() { try { return api.getStorageSync('parallel-life-v1') || null; } catch (_) { return null; } },
+    load() { try { return api.getStorageSync('parallel-life-mbti-v2') || null; } catch (_) { return { invalid: true }; } },
+    save(value) { try { api.setStorageSync('parallel-life-mbti-v2', value); return true; } catch (_) { return false; } },
+    clear() { try { api.removeStorageSync('parallel-life-mbti-v2'); api.removeStorageSync('parallel-life-v1'); return true; } catch (_) { return false; } },
     touch(start, move, end) { api.onTouchStart(start); api.onTouchMove(move); api.onTouchEnd(end); },
     hide(fn) { if (api.onHide) api.onHide(fn); },
     show(fn) { if (api.onShow) api.onShow(fn); },
