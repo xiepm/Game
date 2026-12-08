@@ -5,7 +5,7 @@ const createPlatform = require(1);
 const {round} = require(2);
 const data = require(3);
 const {buildRelationshipReport,profiles} = require(7);
-const {questions:mbtiQuestions}=require(12);
+const {questions:mbtiQuestions}=require(13);
 
 const P=createPlatform(), c=P.ctx;
 let W=P.width,H=P.height;
@@ -317,7 +317,8 @@ function(module,exports,require){
 const {scoreMBTI}=require(8);
 const profiles=require(9);
 const depth=require(10);
-const {indicators,colors,rankPartners}=require(11);
+const {preferenceNuance}=require(11);
+const {indicators,colors,rankPartners}=require(12);
 const labels=['个性特征','恋爱与婚姻的优势','恋爱与婚姻的劣势','适合怎样的恋人'];
 function buildRelationshipReport(questions,answers){
  if(!Array.isArray(questions)||questions.length!==36||questions.some(q=>!q||typeof q!=='object')||new Set(questions.map(q=>q.life_id)).size!==6)return null;
@@ -328,7 +329,8 @@ function buildRelationshipReport(questions,answers){
 
  const metrics=indicators.map(d=>({...d,value:Math.round(result.axes[d.axis].percentLeft),rightValue:100-Math.round(result.axes[d.axis].percentLeft),near:Math.abs(result.axes[d.axis].percentLeft-50)<12}));
  const extra=depth[result.code]||['','',''];
- const sections=[profile.traits+extra[0],profile.strengths+extra[1],profile.weaknesses+extra[2],profile.partner+' 相处前先聊清独处时间、金钱安排与吵架后的修复方式；偏好合得来，也需要日常的尊重和兑现。'].map((text,i)=>({title:labels[i],text}));
+ const nuance=preferenceNuance(result.axes);
+ const sections=[profile.traits+extra[0],profile.strengths+extra[1],profile.weaknesses+extra[2],profile.partner].map((text,i)=>({title:labels[i],text:text+' '+nuance[i]}));
  return {title:'你在亲密关系里的样子',code:result.code,name:profile.name,line:profile.line,sections,metrics,color:colors[result.code]||'#425668',rankings:rankPartners(result.code,profiles),
   caveat:'恋爱人格探索 · 仅供娱乐参考',matchingNote:'游戏内配对建议，不代表现实关系成功率。'};
 
@@ -467,6 +469,45 @@ module.exports={
  ENFJ:['你常能看见两个人可以走向哪里，也愿意为这份可能付出。难点是，你心里的好未来未必是对方此刻想要的。','你愿意把需要带进讨论，鼓励伴侣表达和尝试。共同面对人生变化时，你能帮助双方重新找到连接。','帮助之前先问一句“你希望我怎么陪你”。允许伴侣暂时停在原地，也允许自己不必担任每一段关系的教练。'],
  ENTJ:['你偏好有方向、能共同推进的关系。投入常常体现为时间、资源和决定；越认真，越容易不自觉接管全局。','你愿意正面面对大问题，也能把复杂目标变成行动。在家庭面临选择时，你能提供组织力和担当。','把参与权真正留给对方，而不是等方案定好再征求意见。两个人共同认可的次优解，可能比你单独选出的最优解更适合婚姻。']
 };
+
+},
+function(module,exports,require){
+'use strict';
+
+// Interpret the observed balance, not a probability or a permanent trait.
+// Near-balanced answers must not be described as an unwavering preference.
+const wording = {
+ EI: {
+  balanced:'你的充电方式并不单一：既需要有人接住话，也需要不被打扰的空档。',
+  E:['你更常在互动中恢复状态，但也会给自己留一点安静。','你很依赖交流找回活力，别把对方需要独处误读成疏远。'],
+  I:['你更常靠独处整理状态，但并不排斥主动分享。','你明显需要独处来恢复状态，记得告诉对方何时会回来聊。']
+ },
+ SN: {
+  balanced:'你既会看实际行动，也会看共同愿景；把两者放在一起，更容易判断承诺是否落地。',
+  S:['你较擅长从日常细节经营关系，也愿意听听这些小事背后的意义。','你很看重具体行动，能把关心落实到生活；也给伴侣谈愿望的空间。'],
+  N:['你较擅长发现共同的可能，也能回到眼前的小事上。','你很擅长为关系描绘方向，把愿景拆成下一步行动，会更有力量。']
+ },
+ TF: {
+  balanced:'你会在讲道理与顾感受之间切换；争执时先说清此刻需要安慰还是解决办法。',
+  T:['你通常先理清事情，也会顾及人的处境；先接住情绪，再谈办法会更顺。','你明显偏向先讲原则，容易过早进入评理；对方此刻可能只是想被听见。'],
+  F:['你通常先顾及感受，也能讨论规则；照顾别人时，别把自己的底线省掉。','你明显偏向先照顾感受，容易延后难听却必要的话；有分歧也可以不让步。']
+ },
+ JP: {
+  balanced:'你既能接受计划，也愿意临时调整；适合能一起分清“必须确定”和“可以随意”的人。',
+  J:['你通常喜欢事先商量，也能给变化留空间；适合守约、变动时会主动沟通的人。','你明显偏爱提前确定，适合把时间和承诺说清的人；临时变动时先约好新的安排。'],
+  P:['你通常喜欢留有余地，也能落实必要安排；适合愿意协商、不过度催定的人。','你明显偏爱保留选择，适合尊重弹性又敢于说出需要的人；别让对方一直等一个答复。']
+ }
+};
+
+function preferenceNuance(axes) {
+ return ['EI','SN','TF','JP'].map(axis => {
+  const a=axes[axis], dominant=Math.max(a.leftCount,a.rightCount)/a.total;
+  if(dominant<0.6)return wording[axis].balanced;
+  const pole=a.leftCount>a.rightCount?a.left:a.right;
+  return wording[axis][pole][dominant>=0.85?1:0];
+ });
+}
+module.exports={preferenceNuance};
 
 },
 function(module,exports,require){
