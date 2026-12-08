@@ -34,3 +34,5 @@ npm start
 - src/data/mbti-profiles.js：16型原创昵称与文案。
 
 新版存档键为parallel-life-v3。加载新版会自动删除parallel-life-v1和parallel-life-mbti-v2的旧答案、旧报告补充与旧进度，不做备份；新版进度仍可续玩。清除全部记录会删除三个版本的存档。
+
+报告顶部已接入用户提供的16型插画，主题色与卡片布局同步适配。图片映射及包体说明见 design/REPORT_DESIGN.md。

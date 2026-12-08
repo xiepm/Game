@@ -5,7 +5,7 @@ const indicators=[
  {axis:'TF',name:'关系判断',left:'讲理优先',right:'感受优先',hint:'先理清原则，还是先照顾具体感受'},
  {axis:'JP',name:'相处节奏',left:'提前安排',right:'随性调整',hint:'有计划更安心，还是留余地更自在'}
 ];
-const colors={ISTJ:'#2456A6',ISFJ:'#176B68',INFJ:'#774191',INTJ:'#334A78',ISTP:'#49616E',ISFP:'#97531C',INFP:'#B13F68',INTP:'#6746A3',ESTP:'#AD452B',ESFP:'#925B00',ENFP:'#A5337A',ENTP:'#5B509B',ESTJ:'#6E592B',ESFJ:'#287343',ENFJ:'#126B8A',ENTJ:'#953747'};
+const colors={ISTJ:'#876123',ISFJ:'#AD5148',INFJ:'#7253A5',INTJ:'#455E98',ISTP:'#456A89',ISFP:'#9C5283',INFP:'#A54971',INTP:'#77538F',ESTP:'#286B94',ESFP:'#AC407A',ENFP:'#824490',ENTP:'#A34083',ESTJ:'#57713D',ESFJ:'#AB5341',ENFJ:'#8A4E9E',ENTJ:'#2C6480'};
 // Original game recommendations; scores describe our rubric, not success odds.
 function rankPartners(code,profiles){
  if(!profiles[code])return [];
