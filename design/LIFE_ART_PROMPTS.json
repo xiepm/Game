@@ -1,0 +1,31 @@
+{
+  "tool": "built-in image_gen",
+  "reference": "assets/source/personality-sheet.png",
+  "base": "Use the attached 16-character sheet ONLY as an illustration STYLE reference. Create ONE new full-bleed landscape illustration (1536x1024 preferred), NOT a collage or contact sheet. Match its warm adorable chibi adult characters, round big heads, expressive glossy eyes, rosy cheeks, warm brown ink outlines, soft pastel watercolor/gouache shading, playful storybook props. The characters are young adult romantic partners in their twenties rendered chibi, not children. Two equally prominent partners, relaxed affectionate interaction. A male and a female character. A warm hopeful moment with subtle comedy. No lettering, no titles, no captions, no speech bubbles, no watermarks, no picture frame, no border. Keep BOTH faces and the key shared object inside the central 55% width and central 55% height so the image can crop to square thumbnails and wide banners. Detailed setting around edges, uncluttered faces. Never photorealistic, no dark melancholy drama. SCENE: ",
+  "scenes": [
+    [
+      "l1",
+      "City working life. Young office couple with casual work clothes and small backpacks sharing takeout dumplings by the window of a cozy city cafe after work; a tiny sleepy orange cat beside their mugs. Distant friendly city skyline with peach sunset and glowing little windows, a clock and folded laptop subtly in the background. One partner offers a dumpling while the other smiles with relieved blush. Palette peach, honey cream, dusty sky blue."
+    ],
+    [
+      "l2",
+      "Wealthy family life. Stylish but approachable young couple in a sunlit grand-house conservatory, laughing while trying to arrange a tiny bouquet together. Elegant arched windows, soft curtains, greenery, small tea tray, and a mischievous white cat touching a ribbon. Understated lovely wealth, warm genuine connection rather than money symbols. Palette pale lavender, vanilla cream, sage, soft gold."
+    ],
+    [
+      "l3",
+      "Hometown life. Young adult couple stopping together at a cozy small family bakery on an old hometown lane, sharing one freshly baked bun; a friendly little dog at their feet. Behind them warm tiled-roof homes, a river footbridge and green distant hills, soft lantern shapes with absolutely no text. They lean toward each other with gentle humorous smiles. Palette sage green, apricot, warm cream."
+    ],
+    [
+      "l4",
+      "Freelance creative life. Young designer and photographer couple at a little seaside outdoor cafe worktable with a closed sketchbook and a small camera; they look up from work and playfully toast fruit drinks together. Ocean, warm breezy curtains, a sun umbrella, little shells and a friendly seagull. No text on screens or notebooks. Palette turquoise, sand cream, coral peach."
+    ],
+    [
+      "l5",
+      "Entrepreneurial adventure life. Young adult couple in a cozy tiny startup studio, delightedly high-fiving over their first handmade product shipping box. A cute paper rocket and blank sticky notes on the wall, a laptop with simple icon shapes, small potted plant, stack of tidy boxes. Two adults cooperate equally, warm proud smiles, one slightly crooked tape strip adds gentle humor. Palette apricot orange, coral, cream, muted blue."
+    ],
+    [
+      "l6",
+      "Modest-income family life. Young adult couple cooking a simple comforting meal together in a small tidy rented kitchen at golden hour. One carefully chops a carrot while the other holds a pot lid with a playful proud expression; a potted plant and a curious orange cat on a chair. Small soup pot, two simple bowls, mended checkered cloth, warm window light. Dignified, resourceful and affectionate, not misery, no luxury and no pity. Palette warm terracotta, buttery cream, soft mint."
+    ]
+  ]
+}
